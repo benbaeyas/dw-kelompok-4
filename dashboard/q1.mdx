@@ -1,0 +1,18 @@
+-- ============================================================================
+-- Kelompok 4 | OLAP Mondrian (Pentaho Schema Workbench 3.14)
+-- Cube     : [Kinerja Sales vs Target]
+-- Database : newadn_kl4-v2
+-- Query    : PERTANYAAN BISNIS 1 (Q1 - 53 baris)
+-- ============================================================================
+
+SELECT {
+  [Measures].[Realisasi Penjualan],
+  [Measures].[Target Penjualan],
+  [Measures].[Selisih Realisasi],
+  [Measures].[Persentase Pencapaian]
+} ON COLUMNS,
+NON EMPTY CrossJoin(
+  [Waktu].[Kuartal].Members,
+  {[Wilayah].[Semua Wilayah], [Wilayah].[Grup Wilayah].Members}
+) ON ROWS
+FROM [Kinerja Sales vs Target]

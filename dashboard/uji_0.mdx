@@ -1,0 +1,10 @@
+-- ============================================================================
+-- Kelompok 4 | OLAP Mondrian (Pentaho Schema Workbench 3.14)
+-- Cube     : [Kinerja Sales vs Target]
+-- Database : newadn_kl4-v2
+-- Query    : UJI 0 (Daftar Periksa #4) - Cek Urutan Bulan (Januari s.d. Desember)
+-- ============================================================================
+
+SELECT {[Measures].[Realisasi Penjualan]} ON COLUMNS,
+       Descendants([Waktu].[2012], [Waktu].[Bulan]) ON ROWS
+FROM [Kinerja Sales vs Target]
