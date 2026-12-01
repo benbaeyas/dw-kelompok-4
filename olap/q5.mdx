@@ -1,0 +1,42 @@
+-- ============================================================================
+-- Kelompok 4 | OLAP Mondrian (Pentaho Schema Workbench 3.14)
+-- Cube     : [Kinerja Sales vs Target]
+-- Database : newadn_kl4-v2
+-- Query    : PERTANYAAN BISNIS 5 (Q5 - 8 baris)
+-- Baseline SQL: sql/uji_pertanyaan_bisnis.sql (Q5 - 8 baris)
+-- ============================================================================
+
+WITH
+  MEMBER [Measures].[Kuartal Bertarget] AS
+    ([Measures].[Jumlah Baris], [Produk].[Tidak berlaku].[Tidak berlaku].[Tanpa Produk (baris target)]),
+    FORMAT_STRING = "#,##0"
+  MEMBER [Measures].[Kuartal Tercapai] AS
+    Count(
+      Filter(
+        CrossJoin(
+          [Waktu].[Kuartal].Members,
+          Descendants([Sales Person.Berdasarkan Komisi].CurrentMember, [Sales Person.Berdasarkan Komisi].[Sales Person])
+        ),
+        ([Produk].[Tidak berlaku].[Tidak berlaku].[Tanpa Produk (baris target)], [Measures].[Target Penjualan]) > 0
+        AND ([Produk].[Tidak berlaku].[Tidak berlaku].[Tanpa Produk (baris target)], [Measures].[Selisih Realisasi]) >= 0
+      )
+    ),
+    FORMAT_STRING = "#,##0"
+  MEMBER [Measures].[Persen Tercapai] AS
+    IIf([Measures].[Kuartal Bertarget] = 0, NULL, [Measures].[Kuartal Tercapai] / [Measures].[Kuartal Bertarget]),
+    FORMAT_STRING = "0.00%"
+  MEMBER [Measures].[Rata-rata Selisih per Kuartal] AS
+    IIf([Measures].[Kuartal Bertarget] = 0, NULL, [Measures].[Selisih Realisasi] / [Measures].[Kuartal Bertarget]),
+    FORMAT_STRING = "#,##0.00"
+SELECT {
+  [Measures].[Kuartal Bertarget],
+  [Measures].[Kuartal Tercapai],
+  [Measures].[Persen Tercapai],
+  [Measures].[Rata-rata Selisih per Kuartal]
+} ON COLUMNS,
+NON EMPTY Order(
+  [Sales Person.Berdasarkan Komisi].[Persentase Komisi].Members,
+  [Measures].[Persen Tercapai],
+  BDESC
+) ON ROWS
+FROM [Kinerja Sales vs Target]
