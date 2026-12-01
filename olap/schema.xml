@@ -1,0 +1,91 @@
+<Schema name="AdventureWorksDW_Kelompok4">
+  <Dimension type="TimeDimension" visible="true" highCardinality="false" name="Waktu">
+    <Hierarchy visible="true" hasAll="true" allMemberName="Semua Waktu" primaryKey="tanggal_key">
+      <Table name="dim_tanggal">
+      </Table>
+      <Level name="Tahun" visible="true" column="tahun" type="Numeric" uniqueMembers="true" levelType="TimeYears" hideMemberIf="Never">
+      </Level>
+      <Level name="Kuartal" visible="true" column="kuartal" type="Numeric" uniqueMembers="false" levelType="TimeQuarters" hideMemberIf="Never">
+        <NameExpression>
+          <SQL dialect="generic">
+            <![CDATA[CONCAT('Q', kuartal)]]>
+          </SQL>
+        </NameExpression>
+      </Level>
+      <Level name="Bulan" visible="true" column="bulan" nameColumn="nama_bulan" ordinalColumn="bulan" type="Numeric" uniqueMembers="false" levelType="TimeMonths" hideMemberIf="Never">
+      </Level>
+      <Level name="Tanggal" visible="true" column="tanggal_dalam_bulan" type="Numeric" uniqueMembers="false" levelType="TimeDays" hideMemberIf="Never">
+      </Level>
+    </Hierarchy>
+  </Dimension>
+  <Cube name="Kinerja Sales vs Target" visible="true" cache="true" enabled="true">
+    <Table name="fact_kinerja_sales_v2">
+    </Table>
+    <DimensionUsage source="Waktu" name="Waktu" visible="true" foreignKey="tanggal_kuartal_key" highCardinality="false">
+    </DimensionUsage>
+    <Dimension visible="true" foreignKey="wilayah_key" highCardinality="false" name="Wilayah">
+      <Hierarchy visible="true" hasAll="true" allMemberName="Semua Wilayah" primaryKey="wilayah_key">
+        <Table name="dim_wilayah">
+        </Table>
+        <Level name="Grup Wilayah" visible="true" column="grup_wilayah" type="String" uniqueMembers="true" levelType="Regular" hideMemberIf="Never">
+        </Level>
+        <Level name="Negara" visible="true" column="nama_negara" type="String" uniqueMembers="true" levelType="Regular" hideMemberIf="Never">
+        </Level>
+        <Level name="Wilayah" visible="true" column="nama_wilayah" type="String" uniqueMembers="true" levelType="Regular" hideMemberIf="Never">
+        </Level>
+      </Hierarchy>
+    </Dimension>
+    <Dimension visible="true" foreignKey="produk_key" highCardinality="false" name="Produk">
+      <Hierarchy visible="true" hasAll="true" allMemberName="Semua Produk" primaryKey="produk_key">
+        <Table name="dim_produk">
+        </Table>
+        <Level name="Kategori" visible="true" column="kategori" type="String" uniqueMembers="true" levelType="Regular" hideMemberIf="Never">
+        </Level>
+        <Level name="Subkategori" visible="true" column="sub_kategori" type="String" uniqueMembers="true" levelType="Regular" hideMemberIf="Never">
+        </Level>
+        <Level name="Produk" visible="true" column="product_id" nameColumn="nama_produk" type="Numeric" uniqueMembers="true" levelType="Regular" hideMemberIf="Never">
+        </Level>
+      </Hierarchy>
+    </Dimension>
+    <Dimension visible="true" foreignKey="sales_person_key" highCardinality="false" name="Sales Person">
+      <Hierarchy visible="true" hasAll="true" allMemberName="Semua Sales Person" primaryKey="sales_person_key">
+        <Table name="dim_sales_person">
+        </Table>
+        <Level name="Jabatan" visible="true" column="jabatan" type="String" uniqueMembers="true" levelType="Regular" hideMemberIf="Never">
+        </Level>
+        <Level name="Sales Person" visible="true" column="business_entity_id" nameColumn="nama_lengkap" type="Numeric" uniqueMembers="false" levelType="Regular" hideMemberIf="Never">
+        </Level>
+      </Hierarchy>
+      <Hierarchy name="Berdasarkan Komisi" visible="true" hasAll="true" allMemberName="Semua Komisi" primaryKey="sales_person_key">
+        <Table name="dim_sales_person">
+        </Table>
+        <Level name="Persentase Komisi" visible="true" column="komisi_pct" type="Numeric" uniqueMembers="true" levelType="Regular" hideMemberIf="Never">
+        </Level>
+        <Level name="Sales Person" visible="true" column="business_entity_id" nameColumn="nama_lengkap" type="Numeric" uniqueMembers="false" levelType="Regular" hideMemberIf="Never">
+        </Level>
+      </Hierarchy>
+    </Dimension>
+    <Measure name="Realisasi Penjualan" column="realisasi_penjualan" formatString="#,##0.00" aggregator="sum">
+    </Measure>
+    <Measure name="Target Penjualan" column="target_penjualan" formatString="#,##0.00" aggregator="sum">
+    </Measure>
+    <Measure name="Selisih Realisasi" column="selisih_realisasi_target" formatString="#,##0.00" aggregator="sum">
+    </Measure>
+    <Measure name="Jumlah Unit Terjual" column="jumlah_terjual" formatString="#,##0" aggregator="sum">
+    </Measure>
+    <Measure name="Jumlah Baris" column="tanggal_kuartal_key" formatString="#,##0" aggregator="count">
+    </Measure>
+    <CalculatedMember name="Realisasi Bertarget" formula="[Measures].[Target Penjualan] + [Measures].[Selisih Realisasi]" dimension="Measures">
+      <CalculatedMemberProperty name="FORMAT_STRING" value="#,##0.00">
+      </CalculatedMemberProperty>
+    </CalculatedMember>
+    <CalculatedMember name="Persentase Pencapaian" formula="IIf(IsEmpty([Measures].[Target Penjualan]) OR [Measures].[Target Penjualan] = 0, NULL, ([Measures].[Target Penjualan] + [Measures].[Selisih Realisasi]) / [Measures].[Target Penjualan])" dimension="Measures">
+      <CalculatedMemberProperty name="FORMAT_STRING" value="0.00%">
+      </CalculatedMemberProperty>
+    </CalculatedMember>
+    <CalculatedMember name="Realisasi Rata-rata per Unit" formula="IIf(IsEmpty([Measures].[Jumlah Unit Terjual]) OR [Measures].[Jumlah Unit Terjual] = 0, NULL, [Measures].[Realisasi Penjualan] / [Measures].[Jumlah Unit Terjual])" dimension="Measures">
+      <CalculatedMemberProperty name="FORMAT_STRING" value="#,##0.00">
+      </CalculatedMemberProperty>
+    </CalculatedMember>
+  </Cube>
+</Schema>

@@ -1,0 +1,89 @@
+-- ============================================================================
+-- Kelompok 4 | OLAP Mondrian (Pentaho Schema Workbench 3.14)
+-- Cube     : [Kinerja Sales vs Target]
+-- Database : newadn_kl4-v2
+-- Query    : PERTANYAAN BISNIS 2 (Q2 - Versi Ringkas 38 baris & Versi Lengkap 61 baris)
+-- Catatan  : Jalankan salah satu blok query di bawah ini per tab di File -> New -> MDX Query.
+-- ============================================================================
+
+
+-- ============================================================================
+-- PERTANYAAN BISNIS 2 - VERSI RINGKAS (Q2 - 38 baris)
+-- "Wilayah mana yang paling melampaui target dan wilayah mana yang paling
+--  tertinggal dari target pada setiap tahun?"
+-- Menampilkan peringkat tingkat Wilayah per Tahun (urut Persentase Pencapaian).
+-- ============================================================================
+SELECT {
+  [Measures].[Realisasi Penjualan],
+  [Measures].[Target Penjualan],
+  [Measures].[Selisih Realisasi],
+  [Measures].[Persentase Pencapaian]
+} ON COLUMNS,
+NON EMPTY Generate(
+  [Waktu].[Tahun].Members,
+  Order(
+    Filter(
+      CrossJoin({[Waktu].CurrentMember}, [Wilayah].[Wilayah].Members),
+      NOT IsEmpty([Measures].[Target Penjualan])
+    ),
+    [Measures].[Persentase Pencapaian],
+    BDESC
+  )
+) ON ROWS
+FROM [Kinerja Sales vs Target]
+
+
+-- ============================================================================
+-- PERTANYAAN BISNIS 2 - VERSI LENGKAP (Q2 - 61 baris, persis sama dengan SQL Q2)
+-- "Wilayah mana yang paling melampaui target dan wilayah mana yang paling
+--  tertinggal pada setiap tahun, serta bagaimana kinerja tiap salesperson di dalamnya?"
+-- Baseline SQL: sql/uji_pertanyaan_bisnis.sql (Q2 - 61 baris)
+-- ============================================================================
+WITH
+  MEMBER [Measures].[Wil Realisasi] AS
+    ([Sales Person].[Semua Sales Person], [Measures].[Realisasi Penjualan]),
+    FORMAT_STRING = "#,##0.00"
+  MEMBER [Measures].[Wil Target] AS
+    ([Sales Person].[Semua Sales Person], [Measures].[Target Penjualan]),
+    FORMAT_STRING = "#,##0.00"
+  MEMBER [Measures].[Wil Selisih] AS
+    ([Sales Person].[Semua Sales Person], [Measures].[Selisih Realisasi]),
+    FORMAT_STRING = "#,##0.00"
+  MEMBER [Measures].[Wil Pencapaian %] AS
+    ([Sales Person].[Semua Sales Person], [Measures].[Persentase Pencapaian]),
+    FORMAT_STRING = "0.00%"
+SELECT {
+  [Measures].[Wil Realisasi],
+  [Measures].[Wil Target],
+  [Measures].[Wil Selisih],
+  [Measures].[Wil Pencapaian %],
+  [Measures].[Realisasi Penjualan],
+  [Measures].[Target Penjualan],
+  [Measures].[Selisih Realisasi],
+  [Measures].[Persentase Pencapaian]
+} ON COLUMNS,
+NON EMPTY Generate(
+  [Waktu].[Tahun].Members,
+  Generate(
+    Order(
+      Filter(
+        CrossJoin({[Waktu].CurrentMember}, [Wilayah].[Wilayah].Members),
+        NOT IsEmpty(([Sales Person].[Semua Sales Person], [Measures].[Target Penjualan]))
+      ),
+      ([Sales Person].[Semua Sales Person], [Measures].[Persentase Pencapaian]),
+      BDESC
+    ),
+    Order(
+      Filter(
+        CrossJoin(
+          {([Waktu].CurrentMember, [Wilayah].CurrentMember)},
+          Except([Sales Person].[Sales Person].Members, {[Sales Person].[Semua Sales Person].[Tidak diketahui].[Tidak diketahui]})
+        ),
+        NOT IsEmpty([Measures].[Target Penjualan])
+      ),
+      [Measures].[Persentase Pencapaian],
+      BDESC
+    )
+  )
+) ON ROWS
+FROM [Kinerja Sales vs Target]
