@@ -1,11 +1,16 @@
 -- ============================================================================
 -- Kelompok 4 | OLAP Mondrian (Pentaho Schema Workbench 3.14)
 -- Cube     : [Kinerja Sales vs Target]
--- Database : newadn_kl4-v2
--- Query    : PERTANYAAN BISNIS 4 (Q4 - 17 baris)
--- Baseline SQL: sql/uji_pertanyaan_bisnis.sql (Q4 - 17 baris)
+-- Database : adn_kl4-v2
+-- Query    : PERTANYAAN BISNIS 4 (Q4A - 17 baris & Q4B - Bauran Kategori Produk)
+-- Baseline SQL: sql/uji_pertanyaan_bisnis.sql (Q4A & Q4B)
+-- Catatan  : Jalankan salah satu blok query di bawah ini per tab di MDX Query.
 -- ============================================================================
 
+
+-- ============================================================================
+-- Q4A: Volume Unit Terjual vs Realisasi & Rata-rata per Unit (17 baris)
+-- ============================================================================
 SELECT {
   [Measures].[Jumlah Unit Terjual],
   [Measures].[Realisasi Penjualan],
@@ -15,5 +20,24 @@ NON EMPTY Order(
   Except([Sales Person].[Sales Person].Members, {[Sales Person].[Semua Sales Person].[Tidak diketahui].[Tidak diketahui]}),
   [Measures].[Jumlah Unit Terjual],
   BDESC
+) ON ROWS
+FROM [Kinerja Sales vs Target]
+
+
+-- ============================================================================
+-- Q4B: Kontribusi Kategori Produk per Salesperson (dim_produk)
+-- ============================================================================
+SELECT {
+  [Measures].[Jumlah Unit Terjual],
+  [Measures].[Realisasi Penjualan],
+  [Measures].[Realisasi Rata-rata per Unit]
+} ON COLUMNS,
+NON EMPTY CrossJoin(
+  Order(
+    Except([Sales Person].[Sales Person].Members, {[Sales Person].[Semua Sales Person].[Tidak diketahui].[Tidak diketahui]}),
+    [Measures].[Realisasi Penjualan],
+    BDESC
+  ),
+  Except([Produk].[Kategori].Members, {[Produk].[Tidak berlaku], [Produk].[Tidak diketahui]})
 ) ON ROWS
 FROM [Kinerja Sales vs Target]

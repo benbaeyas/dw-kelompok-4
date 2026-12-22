@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Kelompok 4 | OLAP Mondrian (Pentaho Schema Workbench 3.14)
--- Cube     : [Kinerja Sales vs Target] (tanpa dim_kategori_kinerja)
--- Database : newadn_kl4-v2
+-- Cube     : [Kinerja Sales vs Target] (4 Dimensi Final, tanpa dim_kategori_kinerja)
+-- Database : adn_kl4-v2
 -- Catatan  : Jalankan satu blok query per tab di File -> New -> MDX Query.
 -- ============================================================================
 
@@ -18,7 +18,7 @@ FROM [Kinerja Sales vs Target]
 -- ============================================================================
 -- PERTANYAAN BISNIS 1 (Q1)
 -- "Bagaimana perkembangan pencapaian target penjualan dari kuartal ke kuartal,
---  baik secara keseluruhan maupun di setiap grup wilayah?"
+--  baik secara keseluruhan maupun di setiap wilayah?"
 -- Baseline SQL: sql/uji_pertanyaan_bisnis.sql (Q1 - 53 baris)
 -- ============================================================================
 SELECT {
@@ -122,7 +122,7 @@ FROM [Kinerja Sales vs Target]
 --  di bawah target dan seberapa jauh, serta berapa kuartal berhasil mencapai target?"
 -- Baseline SQL: sql/uji_pertanyaan_bisnis.sql (Q3 - 17 baris)
 -- Catatan: Kuartal Tercapai dihitung langsung dari baris target produk -2
---          dengan Selisih Realisasi >= 0 (tanpa dim_kategori_kinerja).
+--          dengan Selisih Realisasi >= 0 (tanpa dim_kategori_kinerja, CR-02).
 -- ============================================================================
 WITH
   MEMBER [Measures].[Kuartal Bertarget] AS
@@ -154,10 +154,10 @@ FROM [Kinerja Sales vs Target]
 
 
 -- ============================================================================
--- PERTANYAAN BISNIS 4 (Q4)
+-- PERTANYAAN BISNIS 4A (Q4 - Volume Unit vs Realisasi per Salesperson, 17 baris)
 -- "Apakah salesperson dengan unit terjual terbanyak selalu menghasilkan
 --  realisasi tertinggi, dan berapa rata-rata realisasi per unit tiap salesperson?"
--- Baseline SQL: sql/uji_pertanyaan_bisnis.sql (Q4 - 17 baris)
+-- Baseline SQL: sql/uji_pertanyaan_bisnis.sql (Q4A - 17 baris)
 -- ============================================================================
 SELECT {
   [Measures].[Jumlah Unit Terjual],
@@ -168,6 +168,28 @@ NON EMPTY Order(
   Except([Sales Person].[Sales Person].Members, {[Sales Person].[Semua Sales Person].[Tidak diketahui].[Tidak diketahui]}),
   [Measures].[Jumlah Unit Terjual],
   BDESC
+) ON ROWS
+FROM [Kinerja Sales vs Target]
+
+
+-- ============================================================================
+-- PERTANYAAN BISNIS 4B (Q4 - Kontribusi Kategori Produk per Salesperson)
+-- "...serta kategori produk apa yang paling berkontribusi terhadap realisasi mereka?"
+-- Memanfaatkan dim_produk (Conformed Dimension, mengecualikan baris sentinel -1/-2).
+-- Baseline SQL: sql/uji_pertanyaan_bisnis.sql (Q4B)
+-- ============================================================================
+SELECT {
+  [Measures].[Jumlah Unit Terjual],
+  [Measures].[Realisasi Penjualan],
+  [Measures].[Realisasi Rata-rata per Unit]
+} ON COLUMNS,
+NON EMPTY CrossJoin(
+  Order(
+    Except([Sales Person].[Sales Person].Members, {[Sales Person].[Semua Sales Person].[Tidak diketahui].[Tidak diketahui]}),
+    [Measures].[Realisasi Penjualan],
+    BDESC
+  ),
+  Except([Produk].[Kategori].Members, {[Produk].[Tidak berlaku], [Produk].[Tidak diketahui]})
 ) ON ROWS
 FROM [Kinerja Sales vs Target]
 

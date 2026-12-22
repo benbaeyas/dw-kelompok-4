@@ -44,6 +44,18 @@
         <Level name="Subkategori" visible="true" column="sub_kategori" type="String" uniqueMembers="true" levelType="Regular" hideMemberIf="Never">
         </Level>
         <Level name="Produk" visible="true" column="product_id" nameColumn="nama_produk" type="Numeric" uniqueMembers="true" levelType="Regular" hideMemberIf="Never">
+          <Property name="Warna" column="warna" type="String">
+          </Property>
+          <Property name="Model" column="model" type="String">
+          </Property>
+        </Level>
+      </Hierarchy>
+      <Hierarchy name="Berdasarkan Model" visible="true" hasAll="true" allMemberName="Semua Model" primaryKey="produk_key">
+        <Table name="dim_produk">
+        </Table>
+        <Level name="Model" visible="true" column="model" type="String" uniqueMembers="true" levelType="Regular" hideMemberIf="Never">
+        </Level>
+        <Level name="Produk" visible="true" column="product_id" nameColumn="nama_produk" type="Numeric" uniqueMembers="false" levelType="Regular" hideMemberIf="Never">
         </Level>
       </Hierarchy>
     </Dimension>
@@ -52,6 +64,14 @@
         <Table name="dim_sales_person">
         </Table>
         <Level name="Jabatan" visible="true" column="jabatan" type="String" uniqueMembers="true" levelType="Regular" hideMemberIf="Never">
+        </Level>
+        <Level name="Sales Person" visible="true" column="business_entity_id" nameColumn="nama_lengkap" type="Numeric" uniqueMembers="false" levelType="Regular" hideMemberIf="Never">
+        </Level>
+      </Hierarchy>
+      <Hierarchy name="Berdasarkan Manajer" visible="true" hasAll="true" allMemberName="Semua Manajer" primaryKey="sales_person_key">
+        <Table name="dim_sales_person">
+        </Table>
+        <Level name="Manajer" visible="true" column="nama_manager" type="String" uniqueMembers="true" levelType="Regular" hideMemberIf="Never">
         </Level>
         <Level name="Sales Person" visible="true" column="business_entity_id" nameColumn="nama_lengkap" type="Numeric" uniqueMembers="false" levelType="Regular" hideMemberIf="Never">
         </Level>
