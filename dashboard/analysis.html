@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analisis Kinerja Sales vs Target - DW Kelompok 4</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="assets/app.css?v=13">
+  <style>
+    .hero {
+      padding: 32px 0 24px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, var(--hero-grad-top) 0%, var(--hero-grad-bot) 100%);
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--peach);
+      background: var(--peach-soft);
+      border: 1px solid var(--peach-border);
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+    }
+    .hero h1 {
+      font-size: 30px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin: 12px 0 10px;
+    }
+    .hero p { max-width: 920px; margin: 0; font-size: 14.5px; }
+
+    .toc {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--toc-bg);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+    .toc .wrap {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px 28px;
+    }
+    .toc a {
+      white-space: nowrap;
+      text-decoration: none;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: var(--radius-ctrl);
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .toc a:hover {
+      background: var(--btn-bg);
+      border-color: var(--line);
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    section { padding-top: 32px; scroll-margin-top: 64px; }
+    section h2 {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      margin: 0 0 10px;
+    }
+    .card h3 {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0 0 12px;
+    }
+    .card p { margin: 0 0 12px; color: var(--ink-body); }
+    .card p:last-child { margin-bottom: 0; }
+    .card ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+    .card li { color: var(--ink-body); }
+
+    .schema {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin: 0 0 16px;
+    }
+    .schema .tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-body);
+      background: var(--btn-bg);
+      border: 1px solid var(--line);
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+    .schema a.olap {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--primary-border);
+      background: var(--primary-soft);
+      color: var(--primary-ink);
+      padding: 6px 12px;
+      border-radius: var(--radius-ctrl);
+      transition: all 0.16s ease;
+    }
+    .schema a.olap:hover {
+      border-color: var(--primary);
+      text-decoration: none;
+    }
+
+    b[data-v] {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--ink);
+      border-bottom: 1px dotted var(--peach);
+      cursor: help;
+    }
+    b[data-v].basi {
+      background: var(--down-soft);
+      color: var(--down-ink);
+      border-bottom: 2px solid var(--down);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .banner {
+      display: none;
+      background: var(--down-soft);
+      color: var(--down-ink);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      border-radius: var(--radius-ctrl);
+      padding: 12px 16px;
+      margin-top: 16px;
+      font-weight: 600;
+      font-size: 13.5px;
+    }
+    .banner.on { display: block; }
+
+    .find {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px 14px;
+      padding: 14px 0;
+      border-bottom: 1px dashed var(--line);
+    }
+    .find:first-child { padding-top: 0; }
+    .find:last-child { border-bottom: 0; padding-bottom: 0; }
+    .find .ic {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 12px;
+      color: #ffffff;
+      background: var(--warn);
+      margin-top: 2px;
+    }
+    .find.info .ic { background: var(--primary); color: #ffffff; }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 12px 0 14px;
+    }
+    .filters select { min-width: 155px; }
+    .filters input { min-width: 260px; flex: 1; }
+
+    .pager {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .pager button {
+      padding: 7px 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-ctrl);
+      background: var(--btn-bg);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pager button:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary-ink);
+    }
+    .pager button:disabled { opacity: 0.35; cursor: default; }
+    @media (max-width: 960px) { .toc .wrap { padding: 10px 16px; } }
+  </style>
+  <script>(function(){try{document.documentElement.setAttribute('data-theme',localStorage.getItem('dw_kl4_theme')==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();</script>
+</head>
+<body>
+<div id="appnav"></div>
+<header class="hero">
+  <div class="wrap">
+    <span class="eyebrow">Analysis · Cube [Kinerja Sales vs Target] (4 Dimensi Murni OLTP)</span>
+    <h1>Evaluasi Pencapaian Target Penjualan Reseller</h1>
+    <p class="muted">
+      Analisis menyeluruh atas <b data-v="ringkasan.unit" data-f="bil"></b> unit produk terjual dengan total realisasi
+      <b data-v="ringkasan.realisasi" data-f="jt"></b> (<b data-v="ringkasan.realisasi_bertarget" data-f="jt"></b> pada kuartal bertarget)
+      terhadap kuota <b data-v="ringkasan.target" data-f="jt"></b> (pencapaian <b data-v="ringkasan.pencapaian" data-f="pct2"></b>)
+      oleh <b data-v="ringkasan.sales_aktif" data-f="bil"></b> sales person dari <b data-v="ringkasan.awal" data-f="tgl"></b>
+      sampai <b data-v="ringkasan.akhir" data-f="tgl"></b>.
+    </p>
+    <div class="banner" id="banner"></div>
+    <div class="err" id="err" hidden></div>
+  </div>
+</header>
+
+<nav class="toc">
+  <div class="wrap">
+    <a href="#ringkasan">Ringkasan</a>
+    <a href="#waktu">Waktu</a>
+    <a href="#wilayah">Wilayah</a>
+    <a href="#produk">Produk</a>
+    <a href="#salesperson">Sales Person</a>
+    <a href="#data">Catatan Data</a>
+    <a href="#rekomendasi">Rekomendasi</a>
+    <a href="#jelajah">Penjelajah</a>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section id="ringkasan">
+    <h2>Ringkasan Eksekutif</h2>
+    <div class="card" style="border-left:3px solid var(--primary)">
+      <p class="kicker">INTISARI TEMUAN TERIKAT DATA API</p>
+      <h3>Temuan Utama</h3>
+      <ol>
+        <li><b>Pertumbuhan Tahunan Penuh:</b> Realisasi tahun penuh <b data-v="banding.tahun" data-f="th"></b> tumbuh <b data-v="banding.naik" data-f="pct" data-expect="naik"></b> dibanding <b data-v="banding.tahun_lalu" data-f="th"></b> (dari <b data-v="banding.nilai_lalu" data-f="jt"></b> menjadi <b data-v="banding.nilai" data-f="jt"></b>).</li>
+        <li><b>Konsentrasi Wilayah:</b> Wilayah <b data-v="wilayah.0.nama_wilayah" data-f="teks"></b> menyumbang <b data-v="wilayah.0.porsi" data-f="pct"></b> dari total realisasi global, sedangkan tiga wilayah teratas menguasai <b data-v="d.wilayah_top3" data-f="pct"></b>.</li>
+        <li><b>Dominasi Kategori Sepeda:</b> Kategori <b data-v="kat.Bikes.kategori" data-f="teks"></b> mendominasi nilai penjualan sebesar <b data-v="kat.Bikes.porsi" data-f="pct" data-expect=">0.7"></b> dengan volume <b data-v="kat.Bikes.unit" data-f="bil"></b> unit.</li>
+        <li><b>Pemimpin Omzet vs Pencapaian Kuota:</b> <b data-v="sales_person.0.nama_lengkap" data-f="teks"></b> membukukan realisasi tertinggi (<b data-v="sales_person.0.realisasi" data-f="jt"></b>; pencapaian <b data-v="sales_person.0.pencapaian" data-f="pct2"></b>), sedangkan persentase pencapaian tertinggi dicapai oleh <b data-v="d.sp_top_pct.nama_lengkap" data-f="teks"></b> (<b data-v="d.sp_top_pct.pencapaian" data-f="pct2"></b>).</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="waktu">
+    <h2>Dimensi Waktu</h2>
+    <p class="schema">
+      Dari schema.xml: <span class="tag">Shared Dimension Waktu</span> Tahun › Kuartal › Bulan › Tanggal
+      <span class="tag">Calculated Member</span> Persentase Pencapaian
+      <a class="olap" data-olap="waktu" target="_blank" rel="noopener">Telusuri di OLAP view ↗</a>
+    </p>
+    <div class="grid g2">
+      <div class="card">
+        <p class="kicker"><span class="k-num">01</span> Perkembangan realisasi dibanding target lintas kuartal</p>
+        <h3>Realisasi vs Target per Kuartal</h3>
+        <div class="chartbox"><canvas id="cKuartal"></canvas></div>
+      </div>
+      <div class="card">
+        <p class="kicker">NARASI TERIKAT API · WAKTU</p>
+        <h3>Interpretasi Tren Kuartalan</h3>
+        <p>Pada dua tahun penuh terakhir (<b data-v="banding.tahun_lalu" data-f="th"></b> vs <b data-v="banding.tahun" data-f="th"></b>), realisasi naik <b data-v="banding.naik" data-f="pct" data-expect="naik"></b>.</p>
+        <p>Secara keseluruhan (12 kuartal bertarget 2011 Q2-2014 Q1), total realisasi bertarget sebesar <b data-v="ringkasan.realisasi_bertarget" data-f="jt"></b> dibanding kuota <b data-v="ringkasan.target" data-f="jt"></b> menghasilkan selisih <b data-v="ringkasan.selisih" data-f="jt"></b> (pencapaian <b data-v="ringkasan.pencapaian" data-f="pct2"></b>).</p>
+        <p><b>Peringatan Tahun Parsial:</b> Tahun berjalan terakhir (<b data-v="ytd.tahun" data-f="th"></b>) baru mencakup hingga kuartal <b data-v="ytd.kuartal_akhir" data-f="bil"></b> (<b data-v="ytd.nilai" data-f="jt"></b>), dibanding periode yang sama tahun lalu (<b data-v="ytd.nilai_lalu" data-f="jt"></b>, perubahan <b data-v="ytd.naik" data-f="pct"></b>).</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="wilayah">
+    <h2>Dimensi Wilayah</h2>
+    <p class="schema">
+      Dari schema.xml: <span class="tag">Dimensi Wilayah</span> Grup Wilayah › Negara › Wilayah
+      <span class="tag">Measure</span> Realisasi, Target, Selisih
+      <a class="olap" data-olap="wilayah" target="_blank" rel="noopener">Telusuri di OLAP view ↗</a>
+    </p>
+    <div class="grid g2">
+      <div class="card">
+        <p class="kicker"><span class="k-num">02</span> Sebaran kontribusi realisasi penjualan per wilayah</p>
+        <h3>Realisasi Penjualan per Wilayah</h3>
+        <div class="chartbox"><canvas id="cWilayah"></canvas></div>
+      </div>
+      <div class="card">
+        <p class="kicker">NARASI TERIKAT API · WILAYAH</p>
+        <h3>Interpretasi Kinerja Geografis</h3>
+        <p>Wilayah <b data-v="wilayah.0.nama_wilayah" data-f="teks"></b> (<b data-v="wilayah.0.grup_wilayah" data-f="teks"></b>) menempati peringkat pertama dengan realisasi <b data-v="wilayah.0.realisasi" data-f="jt"></b> terhadap target <b data-v="wilayah.0.target" data-f="jt"></b> (pencapaian <b data-v="wilayah.0.pencapaian" data-f="pct2"></b>).</p>
+        <p>Peringkat kedua ditempati <b data-v="wilayah.1.nama_wilayah" data-f="teks"></b> dengan porsi <b data-v="wilayah.1.porsi" data-f="pct"></b> dan pencapaian kuota <b data-v="wilayah.1.pencapaian" data-f="pct2"></b>.</p>
+        <p class="small muted">Catatan: 3 Sales Manager korporat (ID 274, 285, 287) yang tidak terikat pada satu teritori tunggal di OLTP dipetakan ke anggota <code>Tidak diketahui</code> (<code>wilayah_key = -1</code>).</p>
+      </div>
+    </div>
+    <div class="tscroll" style="margin-top:16px"><table id="tWilayah"></table></div>
+  </section>
+
+  <section id="produk">
+    <h2>Dimensi Produk (Conformed Dimension)</h2>
+    <p class="schema">
+      Dari schema.xml: <span class="tag">Kategori › Subkategori › Produk</span> <span class="tag">Hierarki Berdasarkan Model</span> <span class="tag">Properti Warna</span>
+      <a class="olap" data-olap="produk" target="_blank" rel="noopener">Telusuri di OLAP view ↗</a>
+    </p>
+    <div class="grid g2">
+      <div class="card">
+        <p class="kicker"><span class="k-num">04</span> Kontribusi realisasi penjualan menurut kategori produk</p>
+        <h3>Realisasi per Kategori Produk</h3>
+        <div class="chartbox"><canvas id="cProduk"></canvas></div>
+      </div>
+      <div class="card">
+        <p class="kicker">NARASI TERIKAT API · PRODUK</p>
+        <h3>Interpretasi Bauran Produk</h3>
+        <p>Kategori <b data-v="kat.Bikes.kategori" data-f="teks"></b> menyumbang <b data-v="kat.Bikes.porsi" data-f="pct"></b> nilai penjualan (<b data-v="kat.Bikes.realisasi" data-f="jt"></b>, rata-rata <b data-v="kat.Bikes.rata_per_unit" data-f="rp2"></b>/unit).</p>
+        <p>Kategori <b data-v="kat.Components.kategori" data-f="teks"></b> berkontribusi <b data-v="kat.Components.porsi" data-f="pct"></b> (<b data-v="kat.Components.unit" data-f="bil"></b> unit), sedangkan <b data-v="kat.Accessories.kategori" data-f="teks"></b> menyumbang <b data-v="kat.Accessories.porsi" data-f="pct"></b>.</p>
+        <p class="small muted">Pada hierarki baru <code>Berdasarkan Model</code>, model <b data-v="model_produk.0.model" data-f="teks"></b> menjadi penyumbang omzet tertinggi sebesar <b data-v="model_produk.0.realisasi" data-f="jt"></b> (<b data-v="model_produk.0.unit" data-f="bil"></b> unit).</p>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="tscroll"><table id="tSub"></table></div>
+      <div class="tscroll"><table id="tModel"></table></div>
+    </div>
+  </section>
+
+  <section id="salesperson">
+    <h2>Dimensi Sales Person</h2>
+    <p class="schema">
+      Dari schema.xml: <span class="tag">Jabatan › Sales Person</span> <span class="tag">Berdasarkan Manajer</span> <span class="tag">Berdasarkan Komisi</span>
+      <a class="olap" data-olap="salesperson" target="_blank" rel="noopener">Telusuri di OLAP view ↗</a>
+    </p>
+    <div class="tscroll" style="margin-bottom:16px"><table id="tManajer"></table></div>
+    <div class="tscroll"><table id="tSalesAll"></table></div>
+  </section>
+
+  <section id="data">
+    <h2>Catatan Data &amp; Kualitas ETL</h2>
+    <div class="card">
+      <div class="find info"><span class="ic">i</span><div><b>Pemisahan Baris Target Kuartalan (CR-01, <code>produk_key = -2</code>)</b><br>Dari <b data-v="kualitas.total_baris" data-f="bil"></b> total baris fakta, terdapat <b data-v="kualitas.baris_target" data-f="bil"></b> baris target (<code>produk_key = -2</code>) dan <b data-v="kualitas.baris_realisasi" data-f="bil"></b> baris realisasi produk sehingga nilai kuota tidak terduplikasi saat <i>drill-down</i> ke Produk.</div></div>
+      <div class="find info"><span class="ic">i</span><div><b>4 Dimensi Murni OLTP Tanpa Dimensi Buatan (CR-02)</b><br>Dimensi turunan <code>dim_kategori_kinerja</code> telah dihapus; status pencapaian (Tercapai / Belum Tercapai) dihitung dinamis dari <code>selisih_realisasi_target >= 0</code>, sedangkan atribut manajer dan model produk ditambahkan murni dari tabel master OLTP.</div></div>
+      <div class="find info"><span class="ic">i</span><div><b>Pelacakan Riwayat Sales Person (SCD Tipe 2)</b><br>Sebanyak <b data-v="kualitas.sales_berversi_scd2" data-f="bil"></b> sales person memiliki lebih dari satu versi riwayat pada <code>dim_sales_person</code>.</div></div>
+      <div class="find"><span class="ic">!</span><div><b>Kuartal Tanpa Penetapan Kuota</b><br>Terdapat <b data-v="kualitas.kuartal_tanpa_target" data-f="bil"></b> kuartal (2014 Q2) yang memiliki realisasi penjualan namun belum memiliki kuota target di sumber.</div></div>
+      <div class="find"><span class="ic">!</span><div><b>Anggota "Tidak Diketahui" (Key -1)</b><br>Waktu (<b data-v="kualitas.tgl_unknown" data-f="bil"></b>), Wilayah (<b data-v="kualitas.wilayah_unknown" data-f="bil"></b> baris milik 3 manajer tanpa teritori tunggal), Produk (<b data-v="kualitas.produk_unknown" data-f="bil"></b>), dan Sales Person (<b data-v="kualitas.sales_unknown" data-f="bil"></b>).</div></div>
+    </div>
+  </section>
+
+  <section id="rekomendasi">
+    <h2>Rekomendasi Manajerial</h2>
+    <div class="card">
+      <ol>
+        <li><b>Realokasi Kuota &amp; Evaluasi Struktur Komisi:</b> Evaluasi penetapan target pada wilayah beromzet tinggi seperti <b data-v="wilayah.0.nama_wilayah" data-f="teks"></b> dan tinjau skema insentif karena kelompok komisi moderat (1,0%-1,5%) terbukti lebih konsisten mencapai target dibanding komisi tinggi (1,6%-2,0%).</li>
+        <li><b>Bundling Komponen &amp; Aksesoris pada Model Unggulan:</b> Dorong <i>cross-selling</i> kategori <b data-v="kat.Components.kategori" data-f="teks"></b> dan <b data-v="kat.Accessories.kategori" data-f="teks"></b> bersama model utama seperti <b data-v="model_produk.0.model" data-f="teks"></b> di kategori <b data-v="kat.Bikes.kategori" data-f="teks"></b> untuk meningkatkan rata-rata nilai pesanan.</li>
+        <li><b>Standardisasi Input Kuota Sebelum Kuartal Berjalan:</b> Pastikan seluruh periode operasional memiliki kuota di OLTP sebelum kuartal dimulai agar tidak menyisakan <b data-v="kualitas.kuartal_tanpa_target" data-f="bil"></b> kuartal tanpa target seperti 2014 Q2.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="jelajah">
+    <h2>Penjelajah Detail Realisasi Kuartalan</h2>
+    <div class="filters">
+      <select id="fTahun"><option value="">Semua Tahun</option></select>
+      <select id="fWil"><option value="">Semua Wilayah</option></select>
+      <select id="fKat"><option value="">Semua Kategori</option></select>
+      <input type="search" id="fCari" placeholder="Cari sales, manajer, produk, atau model...">
+    </div>
+    <p class="small muted" id="jInfo"></p>
+    <div class="tscroll"><table id="tJelajah"></table></div>
+    <div class="pager"><button id="pPrev" type="button">Sebelumnya</button><span id="pHal" class="small muted"></span><button id="pNext" type="button">Berikutnya</button></div>
+  </section>
+
+  <footer class="foot">Sumber: DW Kelompok 4 (<code>adn_kl4-v2</code>), Cube <code>[Kinerja Sales vs Target]</code> (<code>olap/schema.xml</code>).</footer>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js?v=13"></script>
+<script>
+renderNav('analysis');
+document.querySelectorAll('a.olap').forEach(a => { a.href = olapLink(a.dataset.olap); });
+const ambilJalur = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+
+function isiNarasi(M) {
+  const basi = [];
+  document.querySelectorAll('[data-v]').forEach(el => {
+    const val = ambilJalur(M, el.dataset.v);
+    el.textContent = (fmt[el.dataset.f] || fmt.teks)(val);
+    el.title = 'Sumber API: ' + el.dataset.v;
+    let ok = val !== undefined && val !== null;
+    const exp = el.dataset.expect;
+    if (ok && exp) {
+      if (exp === 'naik') ok = val > 0;
+      else if (exp === 'turun') ok = val < 0;
+      else { const cmp = isNaN(exp.slice(1)) ? ambilJalur(M, exp.slice(1)) : Number(exp.slice(1)); ok = exp[0] === '>' ? val > cmp : val < cmp; }
+    }
+    el.classList.toggle('basi', !ok);
+    if (!ok) basi.push(el.closest('section')?.querySelector('h2')?.textContent || 'Ringkasan');
+  });
+  const b = document.getElementById('banner');
+  b.classList.toggle('on', basi.length > 0);
+  b.textContent = basi.length ? `${basi.length} angka narasi perlu ditinjau ulang pada bagian: ${[...new Set(basi)].join(', ')}.` : '';
+}
+
+let analysisCache = null;
+
+function renderChartsAnalisis(A) {
+  gambar('cKuartal', 'bar', {
+    labels: A.per_kuartal.map(k => `${k.tahun}-Q${k.kuartal}`),
+    datasets: [
+      { label: 'Realisasi', data: A.per_kuartal.map(k => k.realisasi), backgroundColor: PALET.blue },
+      { label: 'Target', data: A.per_kuartal.map(k => k.target), backgroundColor: PALET.amber }
+    ]
+  }, { scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: PALET.grid } } } });
+
+  gambar('cWilayah', 'bar', {
+    labels: A.wilayah.map(w => w.nama_wilayah),
+    datasets: [{ label: 'Realisasi', data: A.wilayah.map(w => w.realisasi), backgroundColor: PALET.blue }]
+  }, { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: PALET.grid } }, y: { grid: { display: false } } } });
+
+  gambar('cProduk', 'bar', {
+    labels: A.kategori.map(k => k.kategori),
+    datasets: [{ label: 'Realisasi', data: A.kategori.map(k => k.realisasi), backgroundColor: PALET.blue }]
+  }, { plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: PALET.grid } } } });
+}
+
+async function muat() {
+  const A = await api('analisis');
+  analysisCache = A;
+  if (new URLSearchParams(location.search).get('simulasi') === 'turun' && A.banding) A.banding.naik = -0.15;
+  const kat = Object.fromEntries(A.kategori.map(k => [k.kategori, k]));
+  const spSortedPct = [...A.sales_person].filter(s => s.pencapaian != null).sort((a, b) => b.pencapaian - a.pencapaian);
+  const d = {
+    wilayah_top3: A.wilayah.slice(0, 3).reduce((s, w) => s + (w.porsi || 0), 0),
+    sp_top_pct: spSortedPct[0] || A.sales_person[0]
+  };
+  isiNarasi(Object.assign({}, A, { kat, d }));
+  renderChartsAnalisis(A);
+
+  tWilayah.innerHTML = '<thead><tr><th>Wilayah</th><th>Grup</th><th class="n">Realisasi</th><th class="n">Target</th><th class="n">Selisih</th><th class="n">Pencapaian</th><th class="n">Porsi</th></tr></thead><tbody>' +
+    A.wilayah.map(w => `<tr><td>${esc(w.nama_wilayah)}</td><td class="muted">${esc(w.grup_wilayah)}</td><td class="n">${fmt.rp(w.realisasi)}</td><td class="n">${fmt.rp(w.target)}</td><td class="n ${w.selisih >= 0 ? 'up' : 'down'}">${fmt.rp(w.selisih)}</td><td class="n ${w.pencapaian >= 1 ? 'up' : 'down'}">${fmt.pct2(w.pencapaian)}</td><td class="n">${fmt.pct(w.porsi)}</td></tr>`).join('') + '</tbody>';
+
+  tSub.innerHTML = '<thead><tr><th>Kategori</th><th>Subkategori</th><th class="n">Realisasi</th><th class="n">Unit</th><th class="n">Porsi</th></tr></thead><tbody>' +
+    A.subkategori.map(s => `<tr><td class="muted">${esc(s.kategori)}</td><td>${esc(s.subkategori)}</td><td class="n">${fmt.rp(s.realisasi)}</td><td class="n">${fmt.bil(s.unit)}</td><td class="n">${fmt.pct(s.porsi)}</td></tr>`).join('') + '</tbody>';
+
+  tModel.innerHTML = '<thead><tr><th>Top 10 Model Produk</th><th>Kategori</th><th class="n">Unit</th><th class="n">Realisasi</th><th class="n">Porsi</th></tr></thead><tbody>' +
+    A.model_produk.map(m => `<tr><td><b>${esc(m.model)}</b></td><td class="muted">${esc(m.kategori)}</td><td class="n">${fmt.bil(m.unit)}</td><td class="n">${fmt.rp(m.realisasi)}</td><td class="n">${fmt.pct(m.porsi)}</td></tr>`).join('') + '</tbody>';
+
+  tManajer.innerHTML = '<thead><tr><th>Manajer (Hierarki Baru CR-02)</th><th class="n">Anggota</th><th class="n">Realisasi</th><th class="n">Target</th><th class="n">Selisih</th><th class="n">Pencapaian</th><th class="n">Porsi</th></tr></thead><tbody>' +
+    A.manajer.map(m => `<tr><td><b>${esc(m.nama_manager)}</b></td><td class="n">${fmt.bil(m.jumlah_anggota)}</td><td class="n">${fmt.rp(m.realisasi)}</td><td class="n">${fmt.rp(m.target)}</td><td class="n ${m.selisih >= 0 ? 'up' : 'down'}">${fmt.rp(m.selisih)}</td><td class="n ${m.pencapaian >= 1 ? 'up' : 'down'}">${fmt.pct2(m.pencapaian)}</td><td class="n">${fmt.pct(m.porsi)}</td></tr>`).join('') + '</tbody>';
+
+  tSalesAll.innerHTML = '<thead><tr><th>Nama Sales Person</th><th>Manajer</th><th class="n">Realisasi</th><th class="n">Target</th><th class="n">Selisih</th><th class="n">Pencapaian</th><th class="n">Kuartal Tercapai</th></tr></thead><tbody>' +
+    A.sales_person.map(s => `<tr><td><b>${esc(s.nama_lengkap)}</b><br><span class="small muted">${esc(s.jabatan)}</span></td><td class="small muted">${esc(s.nama_manager)}</td><td class="n">${fmt.rp(s.realisasi)}</td><td class="n">${fmt.rp(s.target)}</td><td class="n ${s.selisih >= 0 ? 'up' : 'down'}">${fmt.rp(s.selisih)}</td><td class="n ${s.pencapaian >= 1 ? 'up' : 'down'}">${fmt.pct2(s.pencapaian)}</td><td class="n">${fmt.bil(s.kuartal_tercapai)} / ${fmt.bil(s.kuartal_bertarget)}</td></tr>`).join('') + '</tbody>';
+
+  A.per_tahun.forEach(t => fTahun.add(new Option(t.tahun, t.tahun)));
+  A.wilayah.forEach(w => fWil.add(new Option(w.nama_wilayah, w.nama_wilayah)));
+  A.kategori.forEach(k => fKat.add(new Option(k.kategori, k.kategori)));
+}
+
+let hal = 1, tmr;
+async function jelajah() {
+  const d = await api('penjelajah', { tahun: fTahun.value, wilayah: fWil.value, kategori: fKat.value, cari: fCari.value.trim(), hal });
+  const maks = Math.max(1, Math.ceil(d.total / d.per_hal));
+  jInfo.textContent = `${fmt.bil(d.total)} baris realisasi produk ditemukan.`;
+  tJelajah.innerHTML = '<thead><tr><th>Periode</th><th>Wilayah</th><th>Sales Person</th><th>Manajer</th><th>Kategori</th><th>Model &amp; Warna</th><th>Produk</th><th class="n">Unit</th><th class="n">Realisasi</th></tr></thead><tbody>' +
+    (d.rows.map(r => `<tr><td class="n" style="text-align:left">${r.tahun}-Q${r.kuartal}</td><td>${esc(r.nama_wilayah)}</td><td>${esc(r.nama_lengkap)}</td><td class="small muted">${esc(r.nama_manager)}</td><td>${esc(r.kategori)}</td><td class="small muted">${esc(r.model)} (${esc(r.warna)})</td><td>${esc(r.nama_produk)}</td><td class="n">${fmt.bil(r.jumlah_terjual)}</td><td class="n">${fmt.rp(r.realisasi_penjualan)}</td></tr>`).join('') || '<tr><td colspan="9" class="muted">Tidak ada data yang cocok.</td></tr>') + '</tbody>';
+  pHal.textContent = `Halaman ${d.hal} dari ${maks}`; pPrev.disabled = d.hal <= 1; pNext.disabled = d.hal >= maks;
+}
+
+[fTahun, fWil, fKat].forEach(s => s.onchange = () => { hal = 1; jelajah(); });
+fCari.oninput = () => { clearTimeout(tmr); tmr = setTimeout(() => { hal = 1; jelajah(); }, 300); };
+pPrev.onclick = () => { hal--; jelajah(); }; pNext.onclick = () => { hal++; jelajah(); };
+window.addEventListener('dw-theme-change', () => { if (analysisCache) renderChartsAnalisis(analysisCache); });
+muat().then(jelajah).catch(e => tampilkanError(err, e));
+</script>
+</body>
+</html>

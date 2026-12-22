@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eksplorasi Kinerja Penjualan - DW Kelompok 4</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="assets/app.css?v=13">
+  <style>
+    .hero {
+      background: linear-gradient(180deg, var(--hero-grad-top) 0%, var(--hero-grad-bot) 100%);
+      border-bottom: 1px solid var(--line);
+      padding: 26px 0 22px;
+    }
+    .hero h1 {
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin: 4px 0 6px;
+    }
+    .hero-sub { margin: 14px 0 0; color: var(--muted); font-size: 13.5px; }
+    .filterbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 14px; }
+    .filterbar label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .filterbar select { min-width: 155px; }
+
+    .exp-card {
+      background: linear-gradient(180deg, var(--panel-grad-top) 0%, var(--panel-grad-bot) 100%);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-card);
+      padding: 24px;
+      margin: 20px 0;
+      box-shadow: inset 0 1px 0 var(--inset-hi), var(--card-shadow);
+    }
+    .exp-card h2 {
+      font-size: 17.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin: 0 0 6px;
+      color: var(--ink);
+    }
+    .exp-q { font-size: 13px; color: var(--muted); margin: 0 0 16px; line-height: 1.5; }
+    .exp-q b { color: var(--ink); }
+
+    .exp-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+    .exp-head h2 { margin: 0; }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--table-bg);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .mode-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mode-btn:hover { color: var(--ink); }
+    .mode-btn.active {
+      background: var(--primary-soft);
+      border-color: var(--primary-border);
+      color: var(--primary-ink);
+    }
+
+    .p7-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+    .p7-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      background: var(--btn-bg);
+      border: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .p7-pill b { color: var(--ink); }
+    .p7-pill.pos { background: var(--up-soft); border-color: rgba(16, 185, 129, 0.35); color: var(--up-ink); }
+    .p7-pill.pos b { color: var(--up-ink); }
+    .p7-pill.neg { background: var(--down-soft); border-color: rgba(239, 68, 68, 0.35); color: var(--down-ink); }
+    .p7-pill.neg b { color: var(--down-ink); }
+    .p7-pill.warn { background: var(--warn-soft); border-color: rgba(245, 158, 11, 0.35); color: var(--warn-ink); }
+    .p7-pill.warn b { color: var(--warn-ink); }
+
+    .sql-check { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+    .sql-check summary {
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary-ink);
+      user-select: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sql-check summary:hover { text-decoration: underline; }
+    .sql-box {
+      margin-top: 10px;
+      background: var(--sql-bg);
+      border: 1px solid var(--line);
+      color: var(--sql-ink);
+      padding: 14px 16px;
+      border-radius: 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-x: auto;
+      position: relative;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+
+    .sankey-wrap { width: 100%; overflow-x: auto; position: relative; }
+    .sankey-tip {
+      position: fixed;
+      pointer-events: none;
+      background: var(--tip-bg);
+      color: var(--tip-ink);
+      border: 1.5px solid var(--tip-border);
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.45;
+      box-shadow: var(--tip-shadow);
+      z-index: 999;
+      display: none;
+    }
+    .sankey-link { fill: none; stroke-opacity: 0.32; transition: stroke-opacity 0.15s; cursor: pointer; }
+    .sankey-link.active { stroke-opacity: 0.58; }
+    .sankey-link.dimmed { stroke-opacity: 0.07; }
+    .sankey-link:hover { stroke-opacity: 0.78; }
+    .sankey-node rect { cursor: default; transition: opacity 0.15s; }
+    .sankey-node.clickable rect, .sankey-node.clickable text { cursor: pointer; }
+    .sankey-node.clickable:hover rect { opacity: 0.88; }
+    .sankey-node.dimmed rect { opacity: 0.24; }
+    .sankey-node.dimmed text { opacity: 0.42; }
+    .sankey-node.active rect { stroke: var(--ink); stroke-width: 2.2; }
+    .sankey-node text { font-size: 12px; fill: var(--ink-body); font-family: var(--font-sans); }
+  </style>
+  <script>(function(){try{document.documentElement.setAttribute('data-theme',localStorage.getItem('dw_kl4_theme')==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();</script>
+</head>
+<body>
+<div id="appnav"></div>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="kicker">EKSPLORASI MULTIDIMENSI LANJUTAN · AD-HOC ANALYTICS</p>
+    <h1>Eksplorasi Lanjutan Kinerja Penjualan</h1>
+    <div class="filterbar">
+      <label>Tahun
+        <select id="fTahun"><option value="">Semua</option></select>
+      </label>
+      <label>Wilayah
+        <select id="fWilayah"><option value="">Semua</option></select>
+      </label>
+      <label>Kategori
+        <select id="fKategori"><option value="">Semua</option></select>
+      </label>
+      <button type="button" class="btn-reset" id="btnReset">Reset Filter</button>
+    </div>
+    <p class="hero-sub">Lima analisis tambahan di luar lima pertanyaan bisnis utama yang dijawab langsung oleh Star Schema 4 dimensi (<code>adn_kl4-v2</code>), lengkap dengan kueri SQL pembanding pada <b>"Cara cek angka ini"</b>.</p>
+    <p class="filter-note" id="activeFilterNote" hidden style="margin-top:12px;margin-bottom:0;"></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="errBox" class="err" hidden></div>
+
+  <!-- 06: PARETO -->
+  <section class="exp-card">
+    <p class="kicker"><span class="k-num">06</span> Seberapa besar ketergantungan realisasi pada sebagian kecil salesperson?</p>
+    <h2>Konsentrasi Penjualan per Salesperson (Pareto)</h2>
+    <p class="exp-q"><b>Batang (biru):</b> nilai realisasi terurut dari terbesar. <b>Garis (kuning):</b> persentase kumulatif kontribusi.</p>
+    <div class="chartbox" style="height:330px;"><canvas id="cP6"></canvas></div>
+    <details class="sql-check">
+      <summary>Cara cek angka ini</summary>
+      <div class="sql-box"><button type="button" class="copy-btn" onclick="copySql(this)">Salin SQL</button><pre id="sqlP6"></pre></div>
+    </details>
+  </section>
+
+  <!-- 07: PERBANDINGAN YOY SUB-KATEGORI (SEMUA BATANG MULAI DARI 0) -->
+  <section class="exp-card">
+    <div class="exp-head">
+      <div>
+        <p class="kicker"><span class="k-num">07</span> Sub-kategori produk penyumbang kenaikan atau penurunan realisasi YoY</p>
+        <h2>Sumber Perubahan Realisasi Penjualan</h2>
+      </div>
+      <div class="mode-switch" role="group" aria-label="Mode grafik perubahan YoY">
+        <button type="button" class="mode-btn active" id="p7ModeCompare">Berdampingan (dari 0)</button>
+        <button type="button" class="mode-btn" id="p7ModeDelta">Selisih YoY (Δ dari 0)</button>
+      </div>
+    </div>
+    <p class="exp-q" id="descP7">Membandingkan sub-kategori produk pada periode kuartal yang sama tahun lalu.</p>
+    <div class="p7-summary" id="p7Summary"></div>
+    <div class="chartbox" style="height:360px;"><canvas id="cP7"></canvas></div>
+    <details class="sql-check">
+      <summary>Cara cek angka ini</summary>
+      <div class="sql-box"><button type="button" class="copy-btn" onclick="copySql(this)">Salin SQL</button><pre id="sqlP7"></pre></div>
+    </details>
+  </section>
+
+  <!-- 08: SEBARAN STATUS KETERCAPAIAN -->
+  <section class="exp-card">
+    <div class="exp-head">
+      <div>
+        <p class="kicker"><span class="k-num">08</span> Distribusi evaluasi kuartal tercapai, belum tercapai, dan tanpa target per wilayah</p>
+        <h2>Ketercapaian Kuota Kuartalan per Wilayah</h2>
+      </div>
+      <div class="mode-switch" role="group" aria-label="Mode grafik ketercapaian kuota">
+        <button type="button" class="mode-btn active" id="p8ModeCount">Jumlah Kuartal (dari 0)</button>
+        <button type="button" class="mode-btn" id="p8ModeRate">Tingkat Tercapai (%)</button>
+      </div>
+    </div>
+    <p class="exp-q" id="descP8">Status dihitung dinamis dari fakta sesuai CR-02, tanpa dimensi turunan.</p>
+    <div class="p7-summary" id="p8Summary"></div>
+    <div class="chartbox" style="height:380px;"><canvas id="cP8"></canvas></div>
+    <details class="sql-check">
+      <summary>Cara cek angka ini</summary>
+      <div class="sql-box"><button type="button" class="copy-btn" onclick="copySql(this)">Salin SQL</button><pre id="sqlP8"></pre></div>
+    </details>
+  </section>
+
+  <!-- 09: ARUS PENJUALAN (SANKEY) -->
+  <section class="exp-card">
+    <p class="kicker"><span class="k-num">09</span> Aliran kontribusi realisasi dari grup wilayah hingga sub-kategori produk</p>
+    <h2>Arus Penjualan: Grup Wilayah → Kategori Produk → Sub-Kategori Utama</h2>
+    <p class="exp-q">Arahkan kursor untuk melihat angka, atau <b>klik blok Kategori</b> (kolom tengah) untuk memfilter kategori.</p>
+    <div class="sankey-wrap" id="sankeyBox"></div>
+    <details class="sql-check">
+      <summary>Cara cek angka ini</summary>
+      <div class="sql-box"><button type="button" class="copy-btn" onclick="copySql(this)">Salin SQL</button><pre id="sqlP9"></pre></div>
+    </details>
+  </section>
+
+  <!-- 10: HIERARKI MANAJER & MODEL PRODUK (CR-02) -->
+  <section class="exp-card">
+    <p class="kicker"><span class="k-num">10</span> Pencapaian kuota menurut manajer atasan &amp; model produk penyumbang omzet terbesar</p>
+    <h2>Kinerja Tim per Manajer &amp; Top 10 Model Produk</h2>
+    <p class="exp-q">Memanfaatkan atribut murni OLTP hasil CR-02: <code>nama_manager</code> pada <code>dim_sales_person</code> serta <code>model</code> dan <code>warna</code> pada <code>dim_produk</code>.</p>
+    <div class="grid g2">
+      <div>
+        <h3 style="margin:0 0 10px;font-size:15px;font-weight:600;">Kinerja per Manajer Penjualan</h3>
+        <div class="chartbox" style="height:290px;"><canvas id="cP10Man"></canvas></div>
+      </div>
+      <div>
+        <h3 style="margin:0 0 10px;font-size:15px;font-weight:600;">Top 10 Model Produk Terlaris</h3>
+        <div class="tscroll" style="max-height:290px;"><table id="tP10Model"></table></div>
+      </div>
+    </div>
+    <details class="sql-check">
+      <summary>Cara cek angka ini</summary>
+      <div class="sql-box"><button type="button" class="copy-btn" onclick="copySql(this)">Salin SQL</button><pre id="sqlP10"></pre></div>
+    </details>
+  </section>
+
+  <footer class="foot">
+    Sumber: Star Schema Final 4 Dimensi (<code>adn_kl4-v2</code>). Ringkasan di <a href="index.html">Dashboard</a>, narasi terikat API di <a href="analysis.html">Analysis</a>.
+  </footer>
+</main>
+
+<div id="sankeyTip" class="sankey-tip"></div>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js?v=13"></script>
+<script>
+renderNav('eksplorasi');
+
+function copySql(btn) {
+  const txt = btn.nextElementSibling.textContent;
+  navigator.clipboard.writeText(txt);
+  const old = btn.textContent;
+  btn.textContent = 'Tersalin!';
+  setTimeout(() => btn.textContent = old, 1400);
+}
+
+function buildSqlNotes(tahun, wilayah, kategori, wfMeta) {
+  const escSql = (v) => String(v).replace(/'/g, "''");
+  const condCommon = ['f.tanggal_kuartal_key <> -1'];
+  if (tahun) condCommon.push(`t.tahun = ${Number(tahun)}`);
+  if (wilayah) condCommon.push(`w.nama_wilayah = '${escSql(wilayah)}'`);
+  if (kategori) condCommon.push(`p.kategori = '${escSql(kategori)}'`);
+  const wProd = [...condCommon, 'p.produk_key > 0'].join(' AND ');
+
+  sqlP6.textContent = `-- 06: Konsentrasi Realisasi Penjualan per Salesperson (Pareto)
+SELECT
+    s.nama_lengkap AS salesperson,
+    SUM(f.realisasi_penjualan) AS realisasi,
+    ROUND(SUM(f.realisasi_penjualan) * 100.0 / SUM(SUM(f.realisasi_penjualan)) OVER (), 2) AS porsi_pct,
+    ROUND(SUM(SUM(f.realisasi_penjualan)) OVER (ORDER BY SUM(f.realisasi_penjualan) DESC) * 100.0
+          / SUM(SUM(f.realisasi_penjualan)) OVER (), 2) AS kumulatif_pct
+FROM fact_kinerja_sales_v2 f
+JOIN dim_tanggal t      ON t.tanggal_key      = f.tanggal_kuartal_key
+JOIN dim_wilayah w      ON w.wilayah_key      = f.wilayah_key
+JOIN dim_produk p       ON p.produk_key       = f.produk_key
+JOIN dim_sales_person s ON s.sales_person_key = f.sales_person_key
+WHERE ${wProd} AND f.sales_person_key <> -1
+GROUP BY s.business_entity_id, s.nama_lengkap
+ORDER BY realisasi DESC;`;
+
+  const thPrev = wfMeta.tahun_prev;
+  const thCur = wfMeta.tahun_cur;
+  const qList = wfMeta.kuartal_list.join(', ');
+  const cond7 = ['f.tanggal_kuartal_key <> -1', 'p.produk_key > 0', `t.tahun IN (${thPrev}, ${thCur})`, `t.kuartal IN (${qList})`];
+  if (wilayah) cond7.push(`w.nama_wilayah = '${escSql(wilayah)}'`);
+  if (kategori) cond7.push(`p.kategori = '${escSql(kategori)}'`);
+
+  sqlP7.textContent = `-- 07: Sumber Perubahan Realisasi YoY (${thPrev} vs ${thCur}, Kuartal ${qList})
+SELECT
+    p.kategori,
+    p.sub_kategori,
+    SUM(CASE WHEN t.tahun = ${thPrev} THEN f.realisasi_penjualan ELSE 0 END) AS realisasi_${thPrev},
+    SUM(CASE WHEN t.tahun = ${thCur} THEN f.realisasi_penjualan ELSE 0 END) AS realisasi_${thCur},
+    SUM(CASE WHEN t.tahun = ${thCur} THEN f.realisasi_penjualan ELSE 0 END) -
+    SUM(CASE WHEN t.tahun = ${thPrev} THEN f.realisasi_penjualan ELSE 0 END) AS perubahan_yoy
+FROM fact_kinerja_sales_v2 f
+JOIN dim_tanggal t ON t.tanggal_key = f.tanggal_kuartal_key
+JOIN dim_wilayah w ON w.wilayah_key = f.wilayah_key
+JOIN dim_produk p  ON p.produk_key  = f.produk_key
+WHERE ${cond7.join(' AND ')}
+GROUP BY p.kategori, p.sub_kategori
+ORDER BY ABS(perubahan_yoy) DESC;`;
+
+  const cond8 = ['f.tanggal_kuartal_key <> -1', 'f.wilayah_key <> -1', 'f.sales_person_key <> -1'];
+  if (tahun) cond8.push(`t.tahun = ${Number(tahun)}`);
+  if (wilayah) cond8.push(`w.nama_wilayah = '${escSql(wilayah)}'`);
+  if (kategori) cond8.push(`(p.kategori = '${escSql(kategori)}' OR p.produk_key = -2)`);
+
+  sqlP8.textContent = `-- 08: Sebaran Status Ketercapaian Kuota Kuartalan per Wilayah (Dinamis CR-01 & CR-02)
+WITH eval_kuartal AS (
+    SELECT w.nama_wilayah, t.tahun, t.kuartal, s.business_entity_id,
+           SUM(f.realisasi_penjualan) AS realisasi,
+           SUM(f.target_penjualan) AS target,
+           SUM(f.selisih_realisasi_target) AS selisih
+    FROM fact_kinerja_sales_v2 f
+    JOIN dim_tanggal t      ON t.tanggal_key      = f.tanggal_kuartal_key
+    JOIN dim_wilayah w      ON w.wilayah_key      = f.wilayah_key
+    JOIN dim_produk p       ON p.produk_key       = f.produk_key
+    JOIN dim_sales_person s ON s.sales_person_key = f.sales_person_key
+    WHERE ${cond8.join(' AND ')}
+    GROUP BY w.nama_wilayah, t.tahun, t.kuartal, s.business_entity_id
+)
+SELECT
+    nama_wilayah,
+    SUM(CASE WHEN target > 0 AND selisih >= 0 THEN 1 ELSE 0 END) AS kuartal_tercapai,
+    SUM(CASE WHEN target > 0 AND selisih <  0 THEN 1 ELSE 0 END) AS kuartal_belum_tercapai,
+    SUM(CASE WHEN target IS NULL OR target <= 0 THEN 1 ELSE 0 END) AS kuartal_tanpa_target,
+    SUM(CASE WHEN target > 0 THEN 1 ELSE 0 END) AS total_bertarget,
+    COUNT(*) AS total_evaluasi,
+    ROUND(100.0 * SUM(CASE WHEN target > 0 AND selisih >= 0 THEN 1 ELSE 0 END)
+          / NULLIF(SUM(CASE WHEN target > 0 THEN 1 ELSE 0 END), 0), 1) AS persen_tercapai_bertarget
+FROM eval_kuartal
+GROUP BY nama_wilayah
+ORDER BY persen_tercapai_bertarget DESC, kuartal_tercapai DESC, nama_wilayah ASC;`;
+
+  sqlP9.textContent = `-- 09: Arus Realisasi Penjualan (Grup Wilayah -> Kategori -> Sub-Kategori)
+SELECT
+    w.grup_wilayah,
+    p.kategori,
+    p.sub_kategori,
+    SUM(f.realisasi_penjualan) AS nilai_realisasi
+FROM fact_kinerja_sales_v2 f
+JOIN dim_tanggal t ON t.tanggal_key = f.tanggal_kuartal_key
+JOIN dim_wilayah w ON w.wilayah_key = f.wilayah_key
+JOIN dim_produk p  ON p.produk_key  = f.produk_key
+WHERE ${wProd} AND f.wilayah_key <> -1
+GROUP BY w.grup_wilayah, p.kategori, p.sub_kategori
+ORDER BY nilai_realisasi DESC;`;
+
+  const cond10m = [...condCommon, 'f.sales_person_key <> -1'];
+  if (kategori) {
+    cond10m[cond10m.indexOf(`p.kategori = '${escSql(kategori)}'`)] = `(p.kategori = '${escSql(kategori)}' OR p.produk_key = -2)`;
+  }
+
+  sqlP10.textContent = `-- 10A: Kinerja per Manajer Atasan (dim_sales_person.nama_manager)
+SELECT s.nama_manager,
+       COUNT(DISTINCT s.business_entity_id) AS jml_sales,
+       SUM(f.realisasi_penjualan) AS realisasi,
+       SUM(f.target_penjualan) AS target,
+       SUM(f.selisih_realisasi_target) AS selisih,
+       ROUND(100 * (SUM(f.target_penjualan) + SUM(f.selisih_realisasi_target))
+             / NULLIF(SUM(f.target_penjualan), 0), 2) AS pencapaian_pct
+FROM fact_kinerja_sales_v2 f
+JOIN dim_tanggal t      ON t.tanggal_key      = f.tanggal_kuartal_key
+JOIN dim_wilayah w      ON w.wilayah_key      = f.wilayah_key
+JOIN dim_produk p       ON p.produk_key       = f.produk_key
+JOIN dim_sales_person s ON s.sales_person_key = f.sales_person_key
+WHERE ${cond10m.join(' AND ')}
+GROUP BY s.manager_id, s.nama_manager
+ORDER BY realisasi DESC;
+
+-- 10B: Top 10 Model Produk & Variasi Warna (dim_produk.model, warna)
+SELECT p.model, p.kategori,
+       GROUP_CONCAT(DISTINCT p.warna ORDER BY p.warna SEPARATOR ', ') AS daftar_warna,
+       SUM(f.jumlah_terjual) AS unit,
+       SUM(f.realisasi_penjualan) AS realisasi
+FROM fact_kinerja_sales_v2 f
+JOIN dim_tanggal t ON t.tanggal_key = f.tanggal_kuartal_key
+JOIN dim_wilayah w ON w.wilayah_key = f.wilayah_key
+JOIN dim_produk p  ON p.produk_key  = f.produk_key
+WHERE ${wProd}
+GROUP BY p.model, p.kategori
+ORDER BY realisasi DESC
+LIMIT 10;`;
+}
+
+function renderP6(rows) {
+  gambar('cP6', 'bar', {
+    labels: rows.map(r => r.nama_lengkap),
+    datasets: [
+      { type: 'bar', label: 'Realisasi Penjualan ($)', data: rows.map(r => r.realisasi), backgroundColor: PALET.blue, yAxisID: 'y', order: 2 },
+      { type: 'line', label: 'Persentase Kumulatif (%)', data: rows.map(r => Number(r.kumulatif_pct.toFixed(1))), borderColor: PALET.amber, backgroundColor: PALET.amber, borderWidth: 2.5, pointRadius: 3.5, tension: 0.2, yAxisID: 'y1', order: 1 }
+    ]
+  }, {
+    scales: {
+      x: { grid: { display: false } },
+      y:  { type: 'linear', position: 'left', beginAtZero: true, grid: { color: PALET.grid }, title: { display: true, text: 'Realisasi ($)' } },
+      y1: { type: 'linear', position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false }, title: { display: true, text: 'Kumulatif (%)' } }
+    }
+  });
+}
+
+let wfCache = null;
+let p7Mode = 'compare';
+
+function fmtRingkas(v, signed = false) {
+  const abs = Math.abs(v);
+  const isZero = Math.round(abs) === 0;
+  const sign = isZero ? '' : (v < 0 ? '-' : (signed && v > 0 ? '+' : ''));
+  if (abs >= 1e6) return `${sign}$${(abs / 1e6).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} jt`;
+  if (abs >= 1e3) return `${sign}$${(abs / 1e3).toLocaleString('id-ID', { maximumFractionDigits: 0 })} rb`;
+  return `${sign}$${Math.round(abs).toLocaleString('id-ID')}`;
+}
+
+function renderP7(wf) {
+  wfCache = wf;
+  const qLabel = wf.kuartal_list.map(q => 'Q' + q).join(', ');
+  const deltaTotal = wf.total_cur - wf.total_prev;
+  const deltaPct = wf.total_prev > 0
+    ? ((deltaTotal / wf.total_prev) * 100).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    : null;
+  const signPct = deltaTotal > 0 ? '+' : '';
+  const pillCls = deltaTotal >= 0 ? 'pos' : 'neg';
+
+  p7ModeCompare.textContent = `${wf.tahun_prev} vs ${wf.tahun_cur} (dari 0)`;
+
+  descP7.innerHTML = p7Mode === 'compare'
+    ? `Perbandingan periode yang sama (<b>${wf.tahun_prev}</b> abu-abu vs <b>${wf.tahun_cur}</b> biru pada <b>${qLabel}</b>). Seluruh batang dimulai dari <b>0</b> dengan label selisih <b>Δ</b> di atas tiap pasangan.`
+    : `Perubahan murni (Δ) tiap sub-kategori dari <b>${wf.tahun_prev}</b> ke <b>${wf.tahun_cur}</b> (<b>${qLabel}</b>). Seluruh batang dimulai dari garis acuan <b>0</b> (hijau naik, merah turun).`;
+
+  p7Summary.innerHTML = `
+    <span class="p7-pill">Total ${wf.tahun_prev}: <b>${fmt.rp(wf.total_prev)}</b></span>
+    <span class="p7-pill">Total ${wf.tahun_cur}: <b>${fmt.rp(wf.total_cur)}</b></span>
+    <span class="p7-pill ${pillCls}">Selisih YoY: <b>${fmtRingkas(deltaTotal, true)}${deltaPct !== null ? ` (${signPct}${deltaPct}%)` : ''}</b></span>
+  `;
+
+  const topItems = wf.items.slice(0, 8);
+  const restItems = wf.items.slice(8);
+  const restPrev = restItems.reduce((s, x) => s + x.prev, 0);
+  const restCur = restItems.reduce((s, x) => s + x.cur, 0);
+  const restDelta = restItems.reduce((s, x) => s + x.delta, 0);
+
+  const groupedItems = topItems.map(it => ({
+    label: it.sub_kategori,
+    prev: it.prev,
+    cur: it.cur,
+    delta: it.delta
+  }));
+  if (restItems.length > 0 && (restPrev > 0.01 || restCur > 0.01 || Math.abs(restDelta) > 0.01)) {
+    groupedItems.push({
+      label: `Lainnya (${restItems.length})`,
+      prev: restPrev,
+      cur: restCur,
+      delta: restDelta
+    });
+  }
+
+  const labels = groupedItems.map(it => it.label);
+  const deltas = groupedItems.map(it => it.delta);
+
+  const p7Plugin = {
+    id: 'p7Decorations',
+    afterDatasetsDraw(chart) {
+      const { ctx, scales: { y } } = chart;
+      ctx.save();
+      ctx.font = "600 10.5px 'JetBrains Mono', monospace";
+      ctx.textAlign = 'center';
+
+      if (p7Mode === 'compare') {
+        const m0 = chart.getDatasetMeta(0);
+        const m1 = chart.getDatasetMeta(1);
+        if (!m0 || !m1 || !m0.data.length) { ctx.restore(); return; }
+        groupedItems.forEach((it, i) => {
+          const b0 = m0.data[i];
+          const b1 = m1.data[i];
+          if (!b0 || !b1) return;
+          const cx = (b0.x + b1.x) / 2;
+          const topY = Math.min(b0.y, b1.y);
+          ctx.fillStyle = it.delta >= 0 ? PALET.posLabel : PALET.negLabel;
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(fmtRingkas(it.delta, true), cx, topY - 5);
+        });
+      } else {
+        const meta = chart.getDatasetMeta(0);
+        if (!meta || !meta.data.length) { ctx.restore(); return; }
+        meta.data.forEach((bar, i) => {
+          const v = deltas[i];
+          const py = y.getPixelForValue(v);
+          ctx.fillStyle = v >= 0 ? PALET.posLabel : PALET.negLabel;
+          ctx.textBaseline = v >= 0 ? 'bottom' : 'top';
+          ctx.fillText(fmtRingkas(v, true), bar.x, v >= 0 ? py - 5 : py + 5);
+        });
+      }
+      ctx.restore();
+    }
+  };
+
+  if (charts['cP7']) charts['cP7'].destroy();
+  const ctxP7 = document.getElementById('cP7');
+
+  const datasets = p7Mode === 'compare'
+    ? [
+        {
+          label: `Realisasi ${wf.tahun_prev} (${qLabel})`,
+          data: groupedItems.map(it => it.prev),
+          backgroundColor: PALET.slate,
+          minBarLength: 2
+        },
+        {
+          label: `Realisasi ${wf.tahun_cur} (${qLabel})`,
+          data: groupedItems.map(it => it.cur),
+          backgroundColor: PALET.blue,
+          minBarLength: 2
+        }
+      ]
+    : [
+        {
+          label: `Selisih ${wf.tahun_cur} vs ${wf.tahun_prev} ($)`,
+          data: deltas,
+          backgroundColor: deltas.map(d => d >= 0 ? PALET.green : PALET.red),
+          minBarLength: 2
+        }
+      ];
+
+  charts['cP7'] = new Chart(ctxP7, {
+    type: 'bar',
+    data: { labels, datasets },
+    plugins: [p7Plugin],
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: { top: 26, bottom: 8, left: 6, right: 6 } },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxRotation: 26, minRotation: 0, font: { size: 11 } } },
+        y: {
+          beginAtZero: true,
+          grace: '14%',
+          grid: {
+            color: (c) => (c.tick && c.tick.value === 0) ? PALET.zeroLine : PALET.grid,
+            lineWidth: (c) => (c.tick && c.tick.value === 0) ? 1.6 : 1
+          },
+          ticks: {
+            callback: (v) => fmtRingkas(v, p7Mode === 'delta')
+          }
+        }
+      },
+      plugins: {
+        legend: { display: p7Mode === 'compare', position: 'top' },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const it = groupedItems[ctx.dataIndex];
+              if (p7Mode === 'compare') return `${ctx.dataset.label}: ${fmt.rp(ctx.raw)}`;
+              return `Perubahan YoY: ${it.delta >= 0 ? '+' : ''}${fmt.rp(it.delta)}`;
+            },
+            afterBody: (items) => {
+              if (!items.length) return '';
+              const it = groupedItems[items[0].dataIndex];
+              if (p7Mode === 'compare') return `Selisih YoY (Δ): ${it.delta >= 0 ? '+' : ''}${fmt.rp(it.delta)}`;
+              return `${wf.tahun_prev}: ${fmt.rp(it.prev)} → ${wf.tahun_cur}: ${fmt.rp(it.cur)}`;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+p7ModeCompare.addEventListener('click', () => {
+  p7Mode = 'compare';
+  p7ModeCompare.classList.add('active');
+  p7ModeDelta.classList.remove('active');
+  if (wfCache) renderP7(wfCache);
+});
+p7ModeDelta.addEventListener('click', () => {
+  p7Mode = 'delta';
+  p7ModeDelta.classList.add('active');
+  p7ModeCompare.classList.remove('active');
+  if (wfCache) renderP7(wfCache);
+});
+
+let p8Cache = null;
+let p8Mode = 'count';
+
+function renderP8(rows) {
+  p8Cache = rows;
+  const enriched = rows.map(r => {
+    const bertarget = (r.tercapai || 0) + (r.belum_tercapai || 0);
+    const rate = bertarget > 0 ? ((r.tercapai || 0) / bertarget) * 100 : null;
+    return { ...r, bertarget, rate };
+  }).sort((a, b) => {
+    const ra = a.rate ?? -1, rb = b.rate ?? -1;
+    if (rb !== ra) return rb - ra;
+    if ((b.tercapai || 0) !== (a.tercapai || 0)) return (b.tercapai || 0) - (a.tercapai || 0);
+    if (b.bertarget !== a.bertarget) return b.bertarget - a.bertarget;
+    return a.nama_wilayah.localeCompare(b.nama_wilayah);
+  });
+
+  const wilAktif = fWilayah.value;
+  const ringkasRows = wilAktif ? enriched.filter(r => r.nama_wilayah === wilAktif) : enriched;
+  const totTercapai = ringkasRows.reduce((s, r) => s + (r.tercapai || 0), 0);
+  const totBelum = ringkasRows.reduce((s, r) => s + (r.belum_tercapai || 0), 0);
+  const totTanpa = ringkasRows.reduce((s, r) => s + (r.tanpa_target || 0), 0);
+  const totBertarget = totTercapai + totBelum;
+  const totAll = totBertarget + totTanpa;
+  const rateAll = totBertarget > 0 ? ((totTercapai / totBertarget) * 100).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : null;
+
+  descP8.innerHTML = p8Mode === 'count'
+    ? `Volume evaluasi kuartal sebenarnya (mulai dari <b>0</b>): hijau <b>Tercapai</b>, merah <b>Belum Tercapai</b>, kuning <b>Tanpa Target (Q2 2014)</b>. <b>Klik batang wilayah</b> untuk menonjolkan &amp; memfilter grafik lain tanpa menyembunyikan wilayah lain.`
+    : `Peringkat keberhasilan murni dari <b>kuartal bertarget</b> (<code>tercapai / bertarget</code>), tanpa dipengaruhi data <b>Tanpa Target (Q2 2014)</b>. <b>Klik batang wilayah</b> untuk menonjolkan &amp; memfilter grafik lain.`;
+
+  p8Summary.innerHTML = `
+    ${wilAktif ? `<span class="p7-pill">Fokus: <b>${esc(wilAktif)}</b></span>` : ''}
+    <span class="p7-pill">Total Evaluasi: <b>${totAll}</b></span>
+    <span class="p7-pill pos">Tercapai: <b>${totTercapai}</b>${rateAll !== null ? ` (${rateAll}% bertarget)` : ''}</span>
+    <span class="p7-pill neg">Belum Tercapai: <b>${totBelum}</b></span>
+    <span class="p7-pill warn">Tanpa Target (Q2 2014): <b>${totTanpa}</b></span>
+  `;
+
+  const p8Plugin = {
+    id: 'p8Decorations',
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      ctx.save();
+      ctx.font = "600 11px 'JetBrains Mono', monospace";
+      ctx.textBaseline = 'middle';
+
+      if (p8Mode === 'count') {
+        const metas = [chart.getDatasetMeta(0), chart.getDatasetMeta(1), chart.getDatasetMeta(2)];
+        const counts = [
+          enriched.map(r => r.tercapai || 0),
+          enriched.map(r => r.belum_tercapai || 0),
+          enriched.map(r => r.tanpa_target || 0)
+        ];
+        const textColors = ['#ffffff', '#ffffff', '#020617'];
+        metas.forEach((meta, di) => {
+          if (!meta || !meta.data) return;
+          meta.data.forEach((bar, i) => {
+            const val = counts[di][i];
+            if (!val) return;
+            const w = Math.abs(bar.x - bar.base);
+            if (w >= 20) {
+              const aktif = isWilOn(enriched[i]);
+              ctx.globalAlpha = aktif ? 1 : 0.38;
+              ctx.fillStyle = aktif ? textColors[di] : PALET.textLight;
+              ctx.textAlign = 'center';
+              ctx.fillText(String(val), (bar.x + bar.base) / 2, bar.y);
+            }
+          });
+        });
+        const lastMeta = metas[2];
+        enriched.forEach((r, i) => {
+          let maxX = 0;
+          let yPos = 0;
+          metas.forEach(m => {
+            const b = m && m.data && m.data[i];
+            if (b) { maxX = Math.max(maxX, b.x); yPos = b.y; }
+          });
+          if (!lastMeta || !lastMeta.data[i]) return;
+          const pctTxt = r.rate !== null
+            ? `${r.rate.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% (${r.tercapai}/${r.bertarget})`
+            : 'Tanpa target';
+          ctx.globalAlpha = isWilOn(r) ? 1 : 0.35;
+          ctx.fillStyle = r.rate !== null && r.rate > 0 ? PALET.posLabel : PALET.mutedLabel;
+          ctx.textAlign = 'left';
+          ctx.fillText(pctTxt, maxX + 10, yPos);
+        });
+      } else {
+        const meta = chart.getDatasetMeta(0);
+        if (!meta || !meta.data) { ctx.restore(); return; }
+        meta.data.forEach((bar, i) => {
+          const r = enriched[i];
+          const label = r.rate !== null
+            ? `${r.rate.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%  (${r.tercapai}/${r.bertarget} kuartal)`
+            : 'Tanpa kuartal bertarget';
+          ctx.globalAlpha = isWilOn(r) ? 1 : 0.35;
+          ctx.fillStyle = r.rate !== null && r.rate > 0 ? PALET.posLabel : PALET.mutedLabel;
+          ctx.textAlign = 'left';
+          ctx.fillText(label, bar.x + 10, bar.y);
+        });
+      }
+      ctx.restore();
+    }
+  };
+
+  if (charts['cP8']) charts['cP8'].destroy();
+  const ctxP8 = document.getElementById('cP8');
+
+  const maxTotal = Math.max(1, ...enriched.map(r => (r.total_slice || 0)));
+  const isWilOn = (r) => !wilAktif || r.nama_wilayah === wilAktif;
+  const datasets = p8Mode === 'count'
+    ? [
+        { label: 'Tercapai (≥ 100%)', data: enriched.map(r => r.tercapai || 0), backgroundColor: enriched.map(r => isWilOn(r) ? PALET.green : PALET.greenSoft) },
+        { label: 'Belum Tercapai (< 100%)', data: enriched.map(r => r.belum_tercapai || 0), backgroundColor: enriched.map(r => isWilOn(r) ? PALET.red : PALET.redSoft) },
+        { label: 'Tanpa Target (Q2 2014)', data: enriched.map(r => r.tanpa_target || 0), backgroundColor: enriched.map(r => isWilOn(r) ? PALET.amber : PALET.amberSoft) }
+      ]
+    : [
+        {
+          label: 'Tingkat Tercapai (% kuartal bertarget)',
+          data: enriched.map(r => r.rate !== null ? Number(r.rate.toFixed(1)) : 0),
+          backgroundColor: enriched.map(r => isWilOn(r) ? PALET.green : PALET.greenSoft)
+        }
+      ];
+
+  charts['cP8'] = new Chart(ctxP8, {
+    type: 'bar',
+    data: { labels: enriched.map(r => r.nama_wilayah), datasets },
+    plugins: [p8Plugin],
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: { right: p8Mode === 'count' ? 120 : 155, top: 4, bottom: 4 } },
+      scales: {
+        x: p8Mode === 'count'
+          ? {
+              stacked: true,
+              beginAtZero: true,
+              suggestedMax: maxTotal + 1,
+              grid: { color: PALET.grid },
+              ticks: { precision: 0 },
+              title: { display: true, text: 'Jumlah Evaluasi Kuartal (salesperson × wilayah)' }
+            }
+          : {
+              beginAtZero: true,
+              min: 0,
+              max: 100,
+              grid: { color: PALET.grid },
+              ticks: { callback: (v) => v + '%' },
+              title: { display: true, text: 'Persentase Kuartal Bertarget yang Tercapai (%)' }
+            },
+        y: { stacked: p8Mode === 'count', grid: { display: false } }
+      },
+      onClick: (e, el) => { if (el.length) pilihWilayahExp(enriched[el[0].index].nama_wilayah); },
+      onHover: (e, el) => { e.native.target.style.cursor = el.length ? 'pointer' : 'default'; },
+      plugins: {
+        legend: { display: p8Mode === 'count', position: 'top' },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const r = enriched[ctx.dataIndex];
+              if (p8Mode === 'count') return `${ctx.dataset.label}: ${ctx.raw} kuartal`;
+              return r.rate !== null ? `Tercapai: ${r.rate.toFixed(1)}% (${r.tercapai} dari ${r.bertarget} kuartal bertarget)` : 'Belum ada kuartal bertarget';
+            },
+            afterBody: (items) => {
+              if (!items.length) return '';
+              const r = enriched[items[0].dataIndex];
+              const rateTxt = r.rate !== null ? `${r.rate.toFixed(1)}% (${r.tercapai}/${r.bertarget})` : '-';
+              return `Ringkasan: Tercapai ${rateTxt} | Tanpa Target: ${r.tanpa_target || 0}`;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+p8ModeCount.addEventListener('click', () => {
+  p8Mode = 'count';
+  p8ModeCount.classList.add('active');
+  p8ModeRate.classList.remove('active');
+  if (p8Cache) renderP8(p8Cache);
+});
+p8ModeRate.addEventListener('click', () => {
+  p8Mode = 'rate';
+  p8ModeRate.classList.add('active');
+  p8ModeCount.classList.remove('active');
+  if (p8Cache) renderP8(p8Cache);
+});
+
+function renderP9Sankey(rows) {
+  const box = document.getElementById('sankeyBox');
+  if (!rows.length) {
+    box.innerHTML = '<p style="color:var(--muted);font-size:13px;">Tidak ada data arus untuk kombinasi filter terpilih.</p>';
+    return;
+  }
+
+  const subTot = {};
+  rows.forEach(r => { subTot[r.sub_kategori] = (subTot[r.sub_kategori] || 0) + r.nilai; });
+  const topSubs = new Set(Object.entries(subTot).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]));
+
+  const links12Map = {}, links23Map = {}, colTotals = [{}, {}, {}];
+  rows.forEach(r => {
+    const c0 = r.grup_wilayah;
+    const c1 = r.kategori;
+    const c2 = topSubs.has(r.sub_kategori) ? r.sub_kategori : 'Sub-Kategori Lainnya';
+    const v = r.nilai;
+    colTotals[0][c0] = (colTotals[0][c0] || 0) + v;
+    colTotals[1][c1] = (colTotals[1][c1] || 0) + v;
+    colTotals[2][c2] = (colTotals[2][c2] || 0) + v;
+    links12Map[c0 + '||' + c1] = (links12Map[c0 + '||' + c1] || 0) + v;
+    links23Map[c1 + '||' + c2] = (links23Map[c1 + '||' + c2] || 0) + v;
+  });
+
+  const W = 960, H = 370, padY = 20, nodeW = 16, gap = 10;
+  const colX = [125, 452, 760];
+  // Palet 3 kolom konsisten (tidak warna-warni): Kolom 0 Biru, Kolom 1 Hijau, Kolom 2 Peach/Amber & Slate
+  const colPalettes = [
+    ['#3B82F6', '#60A5FA', '#93C5FD'],
+    ['#10B981', '#34D399', '#059669', '#6EE7B7'],
+    ['#EAB393', '#F59E0B', '#D97706', '#94A3B8', '#64748B']
+  ];
+
+  const nodes = [{}, {}, {}];
+  const totalAll = Object.values(colTotals[0]).reduce((a, b) => a + b, 0);
+  for (let c = 0; c < 3; c++) {
+    const entries = Object.entries(colTotals[c]).sort((a, b) => b[1] - a[1]);
+    const availH = H - padY * 2 - gap * Math.max(0, entries.length - 1);
+    let curY = padY;
+    entries.forEach(([name, val], idx) => {
+      const h = Math.max(6, (val / totalAll) * availH);
+      const pal = colPalettes[c];
+      const color = (c === 2 && name === 'Sub-Kategori Lainnya') ? '#64748B' : pal[idx % pal.length];
+      nodes[c][name] = { name, val, x: colX[c], y: curY, h, outOffset: 0, inOffset: 0, color };
+      curY += h + gap;
+    });
+  }
+
+  const allLinks = [];
+  const pushLinks = (map, cA, cB) => {
+    Object.entries(map).sort((a, b) => b[1] - a[1]).forEach(([k, val]) => {
+      const [sName, tName] = k.split('||');
+      const s = nodes[cA][sName], t = nodes[cB][tName];
+      const thickness = Math.max(2, (val / s.val) * s.h);
+      const tThick = Math.max(2, (val / t.val) * t.h);
+      allLinks.push({
+        from: sName, to: tName, kat: cA === 1 ? sName : tName, val, color: s.color,
+        x0: s.x + nodeW, y0: s.y + s.outOffset + thickness / 2,
+        x1: t.x, y1: t.y + t.inOffset + tThick / 2, w: Math.min(thickness, tThick)
+      });
+      s.outOffset += thickness;
+      t.inOffset += tThick;
+    });
+  };
+  pushLinks(links12Map, 0, 1);
+  pushLinks(links23Map, 1, 2);
+
+  const katAktif = fKategori.value;
+  const pathsSvg = allLinks.map(l => {
+    const cx = (l.x0 + l.x1) / 2;
+    const d = `M ${l.x0} ${l.y0} C ${cx} ${l.y0}, ${cx} ${l.y1}, ${l.x1} ${l.y1}`;
+    const lCls = !katAktif ? 'sankey-link' : (l.kat === katAktif ? 'sankey-link active' : 'sankey-link dimmed');
+    return `<path class="${lCls}" d="${d}" stroke="${l.color}" stroke-width="${l.w.toFixed(1)}" data-tip="${esc(l.from)} → ${esc(l.to)}: ${fmt.rp(l.val)}"></path>`;
+  }).join('');
+
+  let nodesSvg = '';
+  for (let c = 0; c < 3; c++) {
+    Object.values(nodes[c]).forEach(n => {
+      const tx = c === 0 ? n.x - 10 : (c === 1 ? n.x + nodeW / 2 : n.x + nodeW + 10);
+      const anchor = c === 0 ? 'end' : (c === 1 ? 'middle' : 'start');
+      const ty = c === 1 ? n.y - 6 : n.y + n.h / 2 + 4;
+      const isKat = (c === 1);
+      const isActive = isKat && katAktif === n.name;
+      const isDimmed = isKat && katAktif && katAktif !== n.name;
+      const cls = `sankey-node${isKat ? ' clickable' : ''}${isActive ? ' active' : ''}${isDimmed ? ' dimmed' : ''}`;
+      const filterAttr = isKat ? ` data-filter-kat="${esc(n.name)}"` : '';
+      const tipExtra = isKat ? ' (Klik untuk menonjolkan & filter kategori)' : '';
+      nodesSvg += `<g class="${cls}"${filterAttr} data-tip="${esc(n.name)}: ${fmt.rp(n.val)} (${((n.val / totalAll) * 100).toFixed(1)}%)${tipExtra}"><rect x="${n.x}" y="${n.y}" width="${nodeW}" height="${n.h}" rx="3" fill="${n.color}"></rect><text x="${tx}" y="${ty}" text-anchor="${anchor}" font-weight="600">${esc(n.name)}</text></g>`;
+    });
+  }
+
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:720px;height:auto;display:block;">${pathsSvg}${nodesSvg}</svg>`;
+  const tip = document.getElementById('sankeyTip');
+  box.querySelectorAll('[data-tip]').forEach(el => {
+    el.addEventListener('mousemove', e => {
+      tip.style.display = 'block';
+      tip.style.left = (e.clientX + 12) + 'px';
+      tip.style.top = (e.clientY + 12) + 'px';
+      tip.textContent = el.dataset.tip;
+    });
+    el.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  });
+  box.querySelectorAll('[data-filter-kat]').forEach(el => {
+    el.addEventListener('click', () => {
+      tip.style.display = 'none';
+      pilihKategoriExp(el.dataset.filterKat);
+    });
+  });
+}
+
+function renderP10(manajerRows, modelRows) {
+  gambar('cP10Man', 'bar', {
+    labels: manajerRows.map(m => `${m.nama_manager} (${m.jml_sales} org)`),
+    datasets: [
+      { label: 'Realisasi ($)', data: manajerRows.map(m => m.realisasi), backgroundColor: PALET.blue },
+      { label: 'Target ($)', data: manajerRows.map(m => m.target), backgroundColor: PALET.amber }
+    ]
+  }, { scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: PALET.grid } } } });
+
+  tP10Model.innerHTML = '<thead><tr><th>Model Produk</th><th>Kategori</th><th>Variasi Warna</th><th class="n">Unit</th><th class="n">Realisasi</th></tr></thead><tbody>' +
+    (modelRows.map(m => `<tr><td><b>${esc(m.model)}</b></td><td class="muted">${esc(m.kategori)}</td><td class="small muted">${esc(m.daftar_warna)}</td><td class="n">${fmt.bil(m.unit)}</td><td class="n">${fmt.rp(m.realisasi)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Tidak ada data model.</td></tr>') + '</tbody>';
+}
+
+async function initDropdowns() {
+  const [tahunList, wilList, katList] = await Promise.all([api('tahun'), api('wilayah'), api('kategori')]);
+  tahunList.forEach(t => fTahun.insertAdjacentHTML('beforeend', `<option value="${t}">${t}</option>`));
+  wilList.forEach(w => fWilayah.insertAdjacentHTML('beforeend', `<option value="${esc(w.nama_wilayah)}">${esc(w.nama_wilayah)}</option>`));
+  katList.forEach(k => fKategori.insertAdjacentHTML('beforeend', `<option value="${esc(k.kategori)}">${esc(k.kategori)}</option>`));
+}
+
+function pilihWilayahExp(nama) { fWilayah.value = (fWilayah.value === nama) ? '' : nama; loadAll(); }
+function pilihKategoriExp(nama) { fKategori.value = (fKategori.value === nama) ? '' : nama; loadAll(); }
+
+function updateActiveFilterNote() {
+  const parts = [];
+  if (fTahun.value) parts.push(`Tahun = ${fTahun.value}`);
+  if (fWilayah.value) parts.push(`Wilayah = ${fWilayah.value}`);
+  if (fKategori.value) parts.push(`Kategori = ${fKategori.value}`);
+  activeFilterNote.hidden = parts.length === 0;
+  if (parts.length) {
+    activeFilterNote.textContent = `Filter aktif: ${parts.join(' · ')} - klik elemen yang sama di grafik atau tombol Reset Filter untuk melepas.`;
+  }
+}
+
+let ekspCache = null;
+
+function renderAllEksplorasi(data) {
+  renderP6(data.p6_pareto);
+  renderP7(data.p7_waterfall);
+  renderP8(data.p8_distribusi);
+  renderP9Sankey(data.p9_arus);
+  renderP10(data.p10_manajer, data.p10_model);
+}
+
+async function loadAll() {
+  try {
+    errBox.hidden = true;
+    updateActiveFilterNote();
+    const params = { tahun: fTahun.value, wilayah: fWilayah.value, kategori: fKategori.value };
+    const data = await api('eksplorasi_lanjut', params);
+    ekspCache = data;
+    renderAllEksplorasi(data);
+    buildSqlNotes(fTahun.value, fWilayah.value, fKategori.value, data.p7_waterfall);
+  } catch (err) {
+    tampilkanError(errBox, err);
+  }
+}
+
+[fTahun, fWilayah, fKategori].forEach(el => el.addEventListener('change', loadAll));
+btnReset.addEventListener('click', () => { fTahun.value = ''; fWilayah.value = ''; fKategori.value = ''; loadAll(); });
+window.addEventListener('dw-theme-change', () => { if (ekspCache) renderAllEksplorasi(ekspCache); });
+
+(async () => {
+  await initDropdowns();
+  await loadAll();
+})();
+</script>
+</body>
+</html>
