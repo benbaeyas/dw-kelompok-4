@@ -1,83 +1,78 @@
 # Panduan ETL Pentaho: Kelompok 4, Kinerja Sales vs Target
 
-Job `etl/job_utama.kjb` mengisi seluruh DW (`adn_kl4-v2`) dari AdventureWorks (`dump-adventureworks`) sekali jalan dan mendukung **SCD Tipe 2** pada `dim_sales_person` (serta aman dijalankan ulang tanpa data ganda).
+Job `etl/job_utama.kjb` mengisi seluruh Data Warehouse (`adn_kl4-v2`) dari AdventureWorks (`dump-adventureworks`) sekali jalan, menggunakan **4 dimensi murni OLTP** (`dim_tanggal` standar dosen v1.0, `dim_wilayah`, `dim_produk`, `dim_sales_person` SCD Tipe 2) tanpa dimensi turunan `dim_kategori_kinerja` (CR-02), serta aman dijalankan ulang (idempoten) tanpa data ganda.
 
-## 1. Isi paket
+## 1. Isi Paket ETL & SQL
 
 | Berkas | Fungsi |
 |---|---|
-| `etl/job_utama.kjb` | Job: buat staging → t01 → kosongkan fakta & dimensi Tipe 1 → t02–t05 → t10 → Success |
-| `etl/t01_ekstrak.ktr` | 12 pasang Table input → Table output (sumber → `stg_*`, Truncate table) |
-| `etl/t02_dim_wilayah.ktr`, `t03_dim_produk.ktr` | Staging → dimensi SCD Tipe 1 (Table input dengan aturan mapping, Table output tanpa surrogate key) |
-| `etl/t04_dim_sales_person.ktr` | Staging → `dim_sales_person` dengan **SCD Tipe 2** (`jabatan`, `komisi_pct`, `bonus`) dan **SCD Tipe 1** (`nama_lengkap`, `tanggal_masuk`) |
-| `etl/t05_dim_kategori_kinerja.ktr` | Tabel referensi lewat Insert/Update (aman diulang) |
-| `etl/t10_fact_kinerja_sales.ktr` | Query berbentuk grain → 4 Database lookup (default -1, `dim_sales_person` pakai rentang tanggal efektif) → `fact_kinerja_sales_v2` |
-| `sql/staging_ddl.sql`, `sql/kosongkan_dw.sql` | Dipasang juga di dalam job sebagai entri SQL (`kosongkan_dw.sql` mempertahankan riwayat `dim_sales_person`) |
-| `sql/query_t01…t10_*.sql` | Salinan query tiap Table input, untuk dilampirkan di dokumen mapping |
-| `sql/cek_sumber_vs_staging.sql` | Jumlah baris sumber dibanding staging (jalankan A di sumber, B di DW) |
-| `sql/rekonsiliasi.sql` | Bukti angka cocok dan bukti versi SCD Tipe 2, jalankan setelah job selesai |
-| `sql/uji_pertanyaan_bisnis.sql` | SQL pembanding untuk 5 pertanyaan bisnis (bahan MDX vs SQL pekan 13) |
+| `etl/job_utama.kjb` | Job utama: buat staging (13 tabel) → `t01` → kosongkan fakta & dimensi Tipe 1 → `t02`, `t03`, `t04` → `t10` → Success |
+| `etl/t01_ekstrak.ktr` | 13 pasang `Table input` → `Table output` (sumber OLTP → `stg_*`, *Truncate table*), termasuk `stg_productmodel`, `gender`/`organizationnode`, dan `color`/`standardcost`/`productmodelid` |
+| `etl/t02_dim_wilayah.ktr` | Staging → `dim_wilayah` (SCD Tipe 1, menjaga baris `-1` "Tidak diketahui") |
+| `etl/t03_dim_produk.ktr` | Staging (`stg_product`, `stg_productsubcategory`, `stg_productcategory`, `stg_productmodel`) → `dim_produk` (SCD Tipe 1, mengisi `model`, `warna`, `standard_cost`, `list_price`, menjaga baris `-1` dan `-2`) |
+| `etl/t04_dim_sales_person.ktr` | Staging (`stg_salesperson`, `stg_person`, `stg_employee` self-join hierarki `OrganizationNode`) → `dim_sales_person` dengan **SCD Tipe 2** (`jabatan`, `manager_id`, `nama_manager`, `komisi_pct`, `bonus`) dan **SCD Tipe 1** (`nama_lengkap`, `tanggal_masuk`, `gender`) |
+| `etl/t10_fact_kinerja_sales.ktr` | Query berbentuk grain (CR-01: baris produk + baris target `produk_key = -2`) → **4 `Database lookup`** (`lookup_tanggal` ke `dim_tanggal`, `lookup_sales_person` SCD 2 dengan rentang tanggal efektif, `lookup_wilayah`, `lookup_produk` — semua default `-1`) → `fact_kinerja_sales_v2` |
+| `sql/staging_ddl.sql`, `sql/kosongkan_dw.sql` | Dipasang juga langsung di dalam `job_utama.kjb` sebagai entri SQL (`kosongkan_dw.sql` mempertahankan riwayat `dim_sales_person`, `dim_tanggal`, dan baris sentinel `-1`/`-2`) |
+| `sql/query_t01…t10_*.sql` | Salinan query tiap `Table input`, untuk dilampirkan di dokumen mapping (`docs/mapping.md`) |
+| `sql/cek_sumber_vs_staging.sql` | Perbandingan jumlah baris 13 tabel sumber OLTP vs staging (jalankan bagian A di `dump-adventureworks`, bagian B di `adn_kl4-v2`) |
+| `sql/rekonsiliasi.sql` | Bukti angka cocok (Staging vs DW), audit baris `-1`, audit 2014 Q2, distribusi status dinamis (tanpa `dim_kategori_kinerja`), dan integritas SCD Tipe 2 |
+| `sql/uji_pertanyaan_bisnis.sql` | SQL pembanding untuk 5 pertanyaan bisnis Q1–Q5 (bahan validasi MDX vs SQL Pekan 13) |
 
-## 2. Cara menjalankan
+## 2. Cara Menjalankan
 
-1. Di database `adn_kl4-v2`: pastikan DDL v2 dan `dim_tanggal` (2192 baris) sudah terpasang.
-2. Taruh `mysql-connector-j.jar` di folder `lib` Pentaho, buka ulang Spoon.
-3. Ekstrak folder `dw-kelompok-4/` ke repo, buka `etl/job_utama.kjb`. Setiap berkas membawa dua koneksi bernama `dump-adventureworks_kel4` (db `dump-adventureworks`) dan `adn_kl4-v2` (db `adn_kl4-v2`), server `localhost:3306`, user `root`, password kosong. Ubah di Spoon bila berbeda (klik kanan koneksi → Share agar sekali ubah untuk semua).
-4. Jalankan job (Run). Atau dari terminal: `Kitchen.bat /file:C:\path\repo\etl\job_utama.kjb /level:Basic`.
-5. Jalankan `sql/rekonsiliasi.sql` di `adn_kl4-v2`, simpan tangkapan layar (termasuk bagian F untuk bukti SCD Tipe 2).
-6. Uji dua kali: jalankan job lagi, jalankan rekonsiliasi lagi. Jumlah baris fakta dan baris aktif dimensi harus sama tanpa error duplicate key.
+1. Di database target `adn_kl4-v2`: pastikan `sql/dim_tanggal_mysql.sql` (standar dosen v1.0, 2.192 baris) dan `sql/ddl_kelompok-4.sql` sudah dijalankan tanpa error.
+2. Pastikan `mysql-connector-j.jar` tersedia di folder `lib` Pentaho Data Integration, lalu buka Spoon.
+3. Buka `etl/job_utama.kjb`. Setiap file membawa dua koneksi bernama `dump-adventureworks_kel4` (DB sumber `dump-adventureworks`) dan `adn_kl4-v2` (DB target `adn_kl4-v2`), server `localhost:3306`, user `root`, password kosong. Ubah di Spoon bila berbeda (klik kanan koneksi → *Share* agar berlaku untuk seluruh transformasi).
+4. Jalankan job melalui Spoon (*Run*) atau dari terminal memakai **Kitchen**:
+   ```powershell
+   Kitchen.bat /file:"E:\UPN\Semester 7\Data Warehouse dan OLAP - Par. A\EAS_FP\karepmulah\NEW\dw-kelompok-4\etl\job_utama.kjb" /level:Basic
+   ```
+5. Jalankan `sql/cek_sumber_vs_staging.sql` dan `sql/rekonsiliasi.sql` di `adn_kl4-v2`, simpan tangkapan layar hasil rekonsiliasi (termasuk Bagian F untuk bukti SCD Tipe 2).
+6. **Uji idempotensi (2× jalan):** Jalankan `job_utama.kjb` sekali lagi, lalu jalankan `sql/rekonsiliasi.sql` ulang. Jumlah baris `fact_kinerja_sales_v2` (16.888) dan baris aktif tiap dimensi harus tetap identik tanpa error *duplicate key*.
 
-## 3. Keputusan desain (supaya bisa dijelaskan ke sponsor)
+## 3. Keputusan Desain (Panduan Steering Review)
 
 | Topik | Keputusan | Alasan |
 |---|---|---|
-| Tanggal | Di t01 (sumber → staging) kolom tanggal dibaca sebagai teks `YYYY-MM-DD` (`DATE_FORMAT`). Di t10, `tanggal_kuartal` dikirim sebagai tipe DATE asli | Teks di t01 menghindari pergeseran zona waktu JDBC. Di t10, Database lookup mencocokkan ke kolom DATE `dim_sales_person` dan menolak string (error `couldn't convert string [2011-04-01] to a date`), jadi nilainya harus bertipe tanggal |
-| Realisasi | `OrderQty × UnitPrice × (1 − UnitPriceDiscount)` untuk pesanan `OnlineOrderFlag = 0` dengan `SalesPersonID` terisi | Sama dengan `LineTotal`, tetapi tidak bergantung pada ada-tidaknya kolom itu di versi MySQL dari sumber. Tanpa pajak dan ongkos kirim |
-| Kuartal kuota | Kuartal dari `QuotaDate`, kuota per salesperson per kuartal dijumlah | Tanggal kuota tidak selalu tanggal 1 kuartal (mis. 31 Mei). `SUM` aman bila ada dua kuota dalam satu kuartal; rekonsiliasi akan menangkapnya |
-| Wilayah | Riwayat penugasan (`sales_salesterritoryhistory`) yang beririsan dengan kuartal, ambil yang mulai paling akhir; bila tidak ada pakai `TerritoryID` salesperson; bila tetap kosong → -1 | Sesuai kamus: "wilayah penugasan salesperson pada kuartal itu" |
-| CR-01 | Target dan selisih hanya di baris produk -2 (satu baris per salesperson per kuartal bertarget). Baris produk membawa realisasi dan unit, target NULL | Mencegah target terhitung berulang per produk |
-| Kategori | 4 kategori sesuai DDL v2: TERCAPAI, BELUM_TERCAPAI, TANPA_TARGET, TARGET_SAJA. Dihitung per salesperson-kuartal (total realisasi vs kuota) dan dipasang di semua baris salesperson-kuartal itu | Cocok dengan `dim_kategori_kinerja` yang sudah dibuat |
-| `dim_sales_person` (SCD Tipe 2) | Pemuatan awal memakai `row_effective_date = 1900-01-01` dan `row_expiry_date = 9999-12-31`. Jika atribut historis (`jabatan`, `komisi_pct`, `bonus`) berubah pada run berikutnya, baris lama ditutup (`CURDATE() - 1 hari`) dan baris baru disisipkan (`CURDATE()` s.d. `9999-12-31`). Jika hanya `nama_lengkap` atau `tanggal_masuk` yang berubah, diperbarui langsung (SCD Tipe 1) | Mempertahankan riwayat kinerja salesperson saat terjadi mutasi jabatan, komisi, atau bonus tanpa menghapus versi historis |
-| Muat ulang | Fakta dan dimensi Tipe 1 (`dim_produk`, `dim_wilayah`) dikosongkan tiap run, sedangkan `dim_sales_person` dipertahankan untuk histori SCD Tipe 2, dan baris -1/-2, `dim_tanggal`, serta `dim_kategori_kinerja` tetap utuh | Menjaga konsistensi fakta sekaligus riwayat versi SCD Tipe 2 |
+| Penguncian `dim_tanggal` (Dosen v1.0) | Di `t01`, kolom tanggal sumber dibaca sebagai teks `YYYY-MM-DD` (`DATE_FORMAT`). Di `t10`, `tanggal_kuartal` (awal kuartal) dikirim sebagai tipe `DATE` asli ke `lookup_tanggal` (`dim_tanggal.tanggal` → `tanggal_kuartal_key`, default `-1`) | Menghindari pergeseran zona waktu JDBC di `t01`, sekaligus mengunci seluruh tanggal fakta agar valid terhadap kalender `dim_tanggal` standar dosen (`fk_fkjs_tanggal`) dan kompatibel dengan lookup rentang tanggal SCD Tipe 2 di `dim_sales_person` |
+| Realisasi Penjualan | `OrderQty × UnitPrice × (1 − UnitPriceDiscount)` untuk pesanan `OnlineOrderFlag = 0` dengan `SalesPersonID IS NOT NULL` | Sama persis dengan `LineTotal` tanpa pajak dan ongkos kirim, serta tidak bergantung pada kolom turunan |
+| Kuartal Kuota | Kuartal dari `QuotaDate`, kuota per salesperson per kuartal dijumlahkan (`SUM(SalesQuota)`) | Tanggal kuota di OLTP tidak selalu tanggal 1 kuartal (mis. 31 Mei). `SUM` aman apabila ada lebih dari satu entri kuota dalam satu kuartal |
+| Wilayah Historis | Mengambil riwayat penugasan (`stg_salesterritoryhistory`) yang beririsan dengan kuartal (mulai paling akhir); jika tidak ada, pakai `TerritoryID` di `stg_salesperson`; jika tetap `NULL` (3 Sales Manager: 274, 285, 287) → `wilayah_key = -1` | Sesuai kamus data: merepresentasikan wilayah penugasan historis pada kuartal terkait tanpa membuang data 3 Sales Manager |
+| CR-01 (`produk_key = -2`) | `target_penjualan` dan `selisih_realisasi_target` hanya diisi di baris khusus `produk_key = -2` (1 baris per salesperson × kuartal bertarget). Baris produk asli membawa `realisasi_penjualan` & `jumlah_terjual`, sementara target & selisih bernilai `NULL` | Memungkinkan drill-down realisasi & unit terjual hingga tingkat produk/subkategori/kategori/model tanpa menggandakan angka target (*fan-out target*) |
+| CR-02 (Penghapusan `dim_kategori_kinerja`) | Tidak ada transformasi `t05_dim_kategori_kinerja`. Status pencapaian (`TERCAPAI` / `BELUM_TERCAPAI` / `TANPA_TARGET` / `TARGET_SAJA`) dihitung dinamis dari `selisih_realisasi_target` dan `target_penjualan` pada baris `produk_key = -2` di SQL/MDX/Dashboard | Mematuhi prinsip Kimball bahwa seluruh tabel dimensi harus bersumber murni dari tabel master OLTP, bukan dimensi hasil klasifikasi turunan |
+| `dim_sales_person` (SCD Tipe 2) | Pemuatan awal memakai `row_effective_date = 1900-01-01` dan `row_expiry_date = 9999-12-31`. Perubahan `jabatan`, `manager_id`, `nama_manager`, `komisi_pct`, atau `bonus` menutup versi lama (`CURDATE() - 1`) dan menyisipkan versi baru (`CURDATE()` s.d. `9999-12-31`). Perubahan `nama_lengkap`, `tanggal_masuk`, atau `gender` diperbarui langsung (SCD Tipe 1) | Mempertahankan riwayat kinerja saat terjadi perubahan jabatan, atasan/manajer, komisi, atau bonus sekaligus mengintegrasikan hierarki Manajer langsung di dalam `dim_sales_person` (tanpa over-splitting) |
+| Strategi Muat Ulang | `fact_kinerja_sales_v2` dan dimensi Tipe 1 (`dim_wilayah`, `dim_produk`) dikosongkan setiap run (menjaga baris `-1`/`-2`), sedangkan `dim_sales_person` (SCD Tipe 2) dan `dim_tanggal` (standar dosen) dipertahankan | Menjamin idempotensi run berulang tanpa merusak versi historis SCD Tipe 2 |
 
-## 4. Hal yang perlu diputuskan atau diketahui tim
+## 4. Hal yang Perlu Diketahui Tim & OLAP/Dashboard
 
-- **Rumus pencapaian % untuk cube (Christian):** `(SUM(target) + SUM(selisih)) / SUM(target)`. Target dan selisih hanya ada di baris -2, jadi rumus ini benar di agregasi apa pun dan hanya menghitung salesperson-kuartal bertarget. `SUM(realisasi)` tetap memuat Q2 2014 yang tanpa target.
-- **Menghitung kuartal tercapai:** hitung baris `produk_key = -2`, atau `COUNT(DISTINCT tanggal_kuartal_key, sales_person_key)`. Menghitung semua baris akan berlipat sebanyak jumlah produk.
-- **Salesperson tanpa wilayah dan tanpa penjualan** (3 dari 17) muncul sebagai baris target saja di wilayah "Tidak diketahui" dengan kategori TARGET_SAJA dan pencapaian 0%. Ini menurunkan persentase total dan wilayah "Tidak diketahui". Putuskan dengan sponsor apakah mereka dihitung.
-- **Catatan pengujian SCD Tipe 2:** Karena `UNIQUE KEY (business_entity_id, row_effective_date)` aktif di `dim_sales_person`, perubahan atribut Tipe 2 pada `business_entity_id` yang sama akan menghasilkan versi baru pada tanggal kalender (`CURDATE()`) yang berbeda dari `row_effective_date` baris aktif sebelumnya.
+- **Rumus Pencapaian % (MDX & SQL):** `(SUM(target_penjualan) + SUM(selisih_realisasi_target)) / SUM(target_penjualan)`. Karena target dan selisih hanya berada pada baris `produk_key = -2`, rumus ini akurat di agregasi tahun/kuartal/wilayah/salesperson/manajer mana pun dan otomatis mengecualikan kuartal tanpa target (2014 Q2).
+- **Menghitung Kuartal Tercapai (Q3 & Q5):** Hitung langsung pada baris target (`produk_key = -2 AND target_penjualan IS NOT NULL AND selisih_realisasi_target >= 0`), tanpa perlu tabel `dim_kategori_kinerja`.
+- **Aturan Penggunaan `dim_produk`:** Jangan membandingkan `target_penjualan` saat memfilter satu produk/kategori tertentu, karena target tidak dipecah per produk di OLTP. Gunakan `dim_produk` untuk membedah kontribusi `realisasi_penjualan`, `jumlah_terjual`, dan `realisasi_per_unit` (termasuk Q4).
+- **Salesperson Tanpa Wilayah (3 Sales Manager: 274, 285, 287):** Dipetakan ke `wilayah_key = -1` ("Tidak diketahui") dan tetap tercatat di bawah VP of Sales (`Brian S Welcker`) pada atribut `nama_manager`.
+- **Catatan Pengujian SCD Tipe 2:** Karena `UNIQUE KEY (business_entity_id, row_effective_date)` aktif di `dim_sales_person`, simulasi perubahan atribut Tipe 2 pada `business_entity_id` yang sama akan menghasilkan versi baru pada tanggal kalender (`CURDATE()`) yang berbeda dari `row_effective_date` baris aktif sebelumnya.
 
 ---
 
 ## 5. Bukti Pengujian Eksekusi ETL (Spoon & Idempotensi)
 
-Pengujian eksekusi *pipeline* data warehouse dilakukan menggunakan Pentaho Data Integration (Spoon) dengan menjalankan `etl/job_utama.kjb` sebanyak dua kali berturut-turut untuk menguji kelancaran aliran data dan integritas idempotensi skema.
+> [!IMPORTANT]
+> Tangkapan layar di bawah merupakan baseline pengujian arsitektur sebelumnya (sebelum CR-02 menghapus `t05_dim_kategori_kinerja` dan menambah `stg_productmodel` + `lookup_tanggal`). Setelah menjalankan `sql/ddl_kelompok-4.sql` dan `etl/job_utama.kjb` versi terbaru di komputer lokal, perbarui tangkapan layar di bawah dengan hasil eksekusi 4-dimensi terbaru (alur: `START` → `SQL buat staging (13 tabel)` → `t01` → `SQL kosongkan fakta & dimensi Tipe 1` → `t02` → `t03` → `t04` → `t10` → `Success`).
 
 ### 5.1. Bukti Eksekusi ETL Pertama (Run 1)
-Pada eksekusi awal, job menjalankan pembuatan staging, ekstraksi data sumber mentah, pembersihan tabel target, pengisian seluruh dimensi (`dim_wilayah`, `dim_produk`, `dim_sales_person` SCD Tipe 2, `dim_kategori_kinerja`), dan pemuatan fakta `fact_kinerja_sales_v2`.
-
-* **Alur Eksekusi:** `START` → `SQL buat staging (jika belum ada)` → `t01 ekstrak sumber ke staging` → `SQL kosongkan fakta dan dimensi` → `t02 dim_wilayah` → `t03 dim_produk` → `t04 dim_sales_person` → `t05 dim_kategori_kinerja` → `t10 fakta kinerja sales` → `Success`.
-* **Metrik Proses:**
-  * Pembacaan data fakta staging: 16.888 baris (`I=16888, R=16888, W=16888`).
-  * Lookup dimensi: `dim_sales_person` (16.888 baris), `dim_wilayah` (10 baris), `dim_produk` (251 baris), `dim_kategori_kinerja` (4 baris).
-  * Output tabel fakta `fact_kinerja_sales_v2`: 16.888 baris dimuat dengan sempurna (`E=0`).
-  * Status Akhir: `job_utama - Job execution finished` (Errors: 0, Result: True).
+* **Alur Eksekusi Final (CR-02):** `START` → `SQL buat staging (jika belum ada)` → `t01 ekstrak sumber ke staging` → `SQL kosongkan fakta dan dimensi` → `t02 dim_wilayah` → `t03 dim_produk` → `t04 dim_sales_person` → `t10 fakta kinerja sales` → `Success`.
+* **Target Metrik Proses:**
+  * Ekstraksi staging: 13 tabel (`stg_*`) dengan jumlah baris identik terhadap OLTP.
+  * Output dimensi aktif: `dim_tanggal` (2.192), `dim_wilayah` (11), `dim_produk` (506), `dim_sales_person` (18).
+  * Lookup di `t10`: `lookup_tanggal`, `lookup_sales_person` (SCD 2), `lookup_wilayah`, `lookup_produk` (semua default `-1`).
+  * Output `fact_kinerja_sales_v2`: **16.888 baris** (`E=0`).
 
 ![Bukti Uji Eksekusi ETL Pentaho (Run 1)](<Bukti Gamber/uji_ETL 1.jpeg>)
 
-*Gambar 5.1: Tangkapan layar status sukses eksekusi job_utama.kjb pada Spoon (Run 1).*
-
----
+*Gambar 5.1: Tangkapan layar baseline eksekusi `job_utama.kjb` pada Spoon (Run 1 — perbarui setelah eksekusi ulang pasca-CR-02).*
 
 ### 5.2. Bukti Uji Idempotensi / Eksekusi Ulang (Run 2)
-Uji idempotensi dilakukan dengan mengeksekusi ulang `job_utama.kjb` secara langsung tanpa intervensi manual. Uji ini membuktikan bahwa strategi `SQL kosongkan fakta dan dimensi` serta penanganan SCD Tipe 2 bekerja dengan benar, sehingga proses reload tidak menimbulkan error *duplicate primary key* atau kegagalan constraint database.
+* Eksekusi ulang `job_utama.kjb` secara langsung tanpa intervensi manual harus menghasilkan kembali **16.888 baris fakta** (`E=0`) dan **18 baris aktif `dim_sales_person`** tanpa error *duplicate key*.
 
-* **Hasil Pengujian Ulang:**
-  * Seluruh job entry kembali berstatus sukses bertanda centang hijau.
-  * Log eksekusi menunjukkan pemrosesan kembali 16.888 baris fakta (`I=16888, W=16888, E=0`) secara konsisten.
-  * Status Akhir: `job_utama - Finished job entry [Success] (result=[true])`, `Spoon - Job has ended` tanpa ada pesan error.
+![Bukti Uji Idempotensi ETL Pentaho (Run 2)](<Bukti Gamber/uji_ETL 2.jpeg>)
 
-![Bukti Uji Idempotensi ETL Pentaho (Run 2)](<Bukti Gamber/Uji_ETL 2.jpeg>)
-
-*Gambar 5.2: Tangkapan layar bukti uji idempotensi eksekusi kedua job_utama.kjb pada Spoon (Run 2).*
-
+*Gambar 5.2: Tangkapan layar baseline uji idempotensi `job_utama.kjb` pada Spoon (Run 2 — perbarui setelah eksekusi ulang pasca-CR-02).*

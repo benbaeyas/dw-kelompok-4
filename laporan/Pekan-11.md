@@ -1,6 +1,6 @@
 # Laporan Progres Pekan 11
 
-Kelompok : 4 Empat  
+Kelompok : 4 (Empat)  
 Proses bisnis : Kinerja Sales vs Target  
 Status : Hijau  
 
@@ -10,33 +10,33 @@ Status : Hijau
 
 | Target pekan ini | Status | Bukti (tautan file, commit, tangkapan layar) |
 | :--- | :---: | :--- |
-| **Perbaiki star schema menjadi versi 2**<br>Ikuti catatan sponsor dari Steering Review hari ini. Pakai struktur `dim_tanggal` standar apa adanya. Sesuaikan `dim_produk` dengan struktur standar. | [Selesai] | https://github.com/benbaeyas/dw-kelompok-4/blob/main/sql/Star%20Schema.sql https://github.com/benbaeyas/dw-kelompok-4/blob/main/docs/starschema_v2.md |
-| **Source-to-target mapping lengkap**<br>Untuk setiap kolom di setiap dimensi dan fakta. Pakai templat mapping lengkap. | [Selesai] | https://github.com/benbaeyas/dw-kelompok-4/blob/main/docs/mapping.md |
-| **Strategi SCD tiap dimensi**<br>Tulis tipe yang dipakai untuk kolom-kolom penting beserta alasannya. Minimal satu dimensi memakai tipe 2. | [Selesai] | https://github.com/benbaeyas/dw-kelompok-4/blob/main/docs/strategi_scd.md |
-| **Urutan load**<br>Daftar urutan tabel yang dimuat, dari staging sampai fakta. | [Selesai] | https://github.com/benbaeyas/dw-kelompok-4/blob/main/docs/urutan_load_data.md |
-| **Desain cube**<br>Tabel desain dimensi, hierarki, measure, dan minimal satu calculated member. | [Selesai] | https://github.com/benbaeyas/dw-kelompok-4/blob/main/docs/desain_cube.md |
-| **Wireframe dashboard**<br>Setiap visual diberi nomor pertanyaan bisnis yang dijawabnya. Semua pertanyaan bisnis terwakili. | [Selesai] | https://github.com/benbaeyas/dw-kelompok-4/blob/main/dashboard/WIRAFRAME%20DASHBOARD.png |
-| **Uji Pentaho**<br>Pasang Pentaho Data Integration, buka Spoon, buat koneksi ke database sumber, dan jalankan satu Table Input sederhana. Simpan tangkapan layarnya. | [Selesai] | https://github.com/benbaeyas/dw-kelompok-4/issues/1 https://github.com/benbaeyas/dw-kelompok-4/blob/main/etl/uji_pentaho-Adventureworks.ktr |
+| **Perbaiki star schema menjadi versi 2**<br>Mengikuti arahan sponsor: memakai struktur `dim_tanggal` standar v1.0 apa adanya dan menyelaraskan `dim_produk` standar (total 4 dimensi murni OLTP). | [Selesai] | `sql/Star_Schema-V2.sql`, `docs/starschema_v2.md`, `docs/Bukti Gambar/starschema_v2.png`, `docs/bus_matrix.md` |
+| **Source-to-target mapping lengkap**<br>Untuk setiap kolom di setiap dimensi (`dim_tanggal`, `dim_wilayah`, `dim_produk`, `dim_sales_person`) dan tabel fakta `fact_kinerja_sales_v2`. | [Selesai] | `docs/mapping.md`, `docs/dokumen_mapping.md` |
+| **Strategi SCD tiap dimensi**<br>Tipe 0 (`dim_tanggal`), Tipe 1 (`dim_wilayah`, `dim_produk`), dan **Tipe 2** (`dim_sales_person`). | [Selesai] | `docs/strategi_scd.md` |
+| **Urutan load**<br>Daftar urutan tabel yang dimuat dari staging sampai fakta. | [Selesai] | `docs/urutan_load_data.md` |
+| **Desain cube**<br>Tabel desain dimensi, hierarki, measure, dan 3 calculated member. | [Selesai] | `docs/desain_cube.md` |
+| **Wireframe dashboard**<br>Setiap visual diberi nomor pertanyaan bisnis (P1–P5) dan semua pertanyaan bisnis terwakili. | [Selesai] | `dashboard/wireframe_dashboard.png`, `dashboard/wireframe_dashboard.md` |
+| **Uji Pentaho**<br>Pasang Pentaho Data Integration, buka Spoon, buat koneksi ke database sumber, dan jalankan satu Table Input sederhana. | [Selesai] | `etl/uji_pentaho-Adventureworks.ktr`, `docs/Bukti Gambar/uji_pentaho.png` |
 
 ---
 
 ## 2. Kendala pengerjaan
 
-- **Penyelarasan Tipe Data Tanggal & Timezone:** Perlu penyesuaian offset waktu (-5.5 jam) pada saat ekstraksi data pesanan di Pentaho agar tanggal pesanan tidak bergeser satu hari ke belakang.
-- **Konfigurasi Driver JDBC Pentaho:** Memerlukan penempatan file `mysql-connector-j.jar` / `mariadb-java-client.jar` ke dalam direktori `lib/` Spoon agar koneksi database dikenali dengan baik.
+- **Penyelarasan Tipe Data Tanggal & Timezone:** Perlu penyesuaian format tanggal saat ekstraksi data pesanan di Pentaho agar tanggal pesanan tidak bergeser satu hari akibat perbedaan zona waktu JDBC.
+- **Konfigurasi Driver JDBC Pentaho:** Memerlukan penempatan `mysql-connector-j.jar` pada direktori `lib/` Spoon agar koneksi ke MySQL/MariaDB dikenali dengan baik.
 
 ---
 
 ## 3. Kendala tim
 
-Koordinasi antar anggota tim berjalan dengan baik melalui pertemuan mingguan dan diskusi grup luring maupun daring walaupun kesulitan untuk meyelaraskan ide dan keep up dalam pengerjaan. Namun, hal tersebut tidak menghambat progres penyelesaian deliverable Pekan 11 yang telah disepakati dan dikerjakan sesuai peran spesifik masing-masing.
+Koordinasi antar-anggota tim berjalan baik melalui pertemuan mingguan dan diskusi grup luring maupun daring, meskipun sempat membutuhkan penyesuaian ritme untuk menyelaraskan desain antar-peran. Seluruh target Pekan 11 berhasil diselesaikan tepat waktu.
 
 ---
 
 ## 4. Keputusan yang butuh persetujuan sponsor
 
-- **Penetapan Nilai Batas Kategori Kinerja:** Konfirmasi rentang persentase untuk `dim_kategori_kinerja` (misal: `>= 100%` untuk Melampaui Target, `80% - 99%` untuk Memenuhi Target, dan `< 80%` untuk Kurang).
-- **Penanganan Periode Tanpa Kuota (Q2 2014):** Penegasan kembali bahwa realisasi pada Q2 2014 diklasifikasikan dengan kategori khusus `Tanpa Kuota` (*No Quota*) agar tidak dianggap sebagai defisit performa.
+- **Penguncian Desain 4 Dimensi Murni OLTP:** Seluruh dimensi (`dim_tanggal`, `dim_wilayah`, `dim_produk`, `dim_sales_person`) bersumber langsung dari tabel master OLTP (tanpa dimensi klasifikasi turunan).
+- **Penanganan Periode Tanpa Kuota (2014 Q2):** Realisasi pada 2014 Q2 disimpan dengan `target_penjualan = NULL` dan `selisih_realisasi_target = NULL` agar tidak dianggap defisit target.
 
 ---
 
@@ -44,12 +44,11 @@ Koordinasi antar anggota tim berjalan dengan baik melalui pertemuan mingguan dan
 
 | Target | Penanggung jawab |
 | :--- | :--- |
-| Mengawal jadwal sprint ETL, memantau milestone integrasi data, serta menyiapkan draf laporan progres Pekan 12 | Benaya (Project Manager)
-| Membangun transformasi staging dan pembersihan data di Pentaho Data Integration | Jaya (ETL Developer) |
-| Mengimplementasikan *Dimension Lookup/Update* (SCD Tipe 2) untuk `dim_sales_person` | Jaya (ETL Developer) |
-| Validasi rekonsiliasi data dan pengujian integrity constraints database data warehouse | Nalendra (Data Modeler) |
-| Penyusunan draf skema Mondrian XML dan query MDX awal | Christian (OLAP Developer) |
-| Persiapan layout web dashboard berbasis visual library sesuai wireframe | Andhika (Dashboard Developer) |
+| Mengawal implementasi fisik RDBMS dan menyiapkan draf Laporan Progres Pekan 12 | Andreas Benaya (Project Manager) |
+| Memasang `dim_tanggal` standar v1.0 serta membuat perbandingan ERD reverse engineering DBeaver dengan Star Schema v2 | Nalendra Fadilah Saskara (Data Modeler) |
+| Menyusun skrip DDL DW (`sql/ddl_kelompok-4.sql`) yang idempoten dan daftar tabel staging | Muhammad Alvian Jaya (ETL Developer) |
+| Menyusun dan mengeksekusi 3 uji constraint (`sql/uji_constraint.sql`) | Christian Starly (OLAP Developer) |
+| Menyusun kamus data lengkap seluruh tabel DW termasuk `dim_tanggal` (`docs/kamus-data.md`) | Wahyu Pratama Andhika M. (Dashboard Developer) |
 
 ---
 

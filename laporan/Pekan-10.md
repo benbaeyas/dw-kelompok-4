@@ -1,46 +1,58 @@
 # Laporan Progres Pekan 10
 
-Kelompok : 4 Empat
-Proses bisnis : Kinerja Sales vs Target
-Status : Hijau
+Kelompok : 4 (Empat)  
+Proses bisnis : Kinerja Sales vs Target  
+Status : Hijau  
+
+---
 
 ## 1. Target dan capaian
 
 | Target pekan ini | Status | Bukti (tautan file, commit, tangkapan layar) |
 | :--- | :---: | :--- |
-| **Repositori dan dosen diundang** | [Selesai] | [ https://github.com/benbaeyas/dw-kelompok-4 ]                                                     |
-| **Piagam proyek terisi lengkap** | [Selesai] | [ https://github.com/benbaeyas/dw-kelompok-4/blob/main/docs/piagam_proyek.md ] |
-| **5 pertanyaan bisnis dengan fakta & dimensi** | [Selesai] | [ https://github.com/benbaeyas/dw-kelompok-4/blob/main/docs/pertanyaan_bisnis.md ] |
-| **Pernyataan grain dalam satu kalimat** | [Selesai] | [ https://github.com/benbaeyas/dw-kelompok-4/blob/main/docs/starschema_v1.md ] |
-| **Rancang star schema versi 1** | [Selesai] | [ https://github.com/benbaeyas/dw-kelompok-4/blob/main/docs/starschema_v1.md ] |
-| **Isi baris bus matrix tim** | [Selesai] | [ https://github.com/benbaeyas/dw-kelompok-4/blob/main/docs/bus_matrix.md ] |
-| **Profil data sumber tersimpan** | [Selesai] | [ https://github.com/benbaeyas/dw-kelompok-4/blob/main/docs/profile_data_sumber.md ] |
-| **Minimal 3 risiko dan penanganannya** | [Selesai] | [ https://github.com/benbaeyas/dw-kelompok-4/blob/main/docs/risiko_%26_penanganan.md ] |
-| **Database Adventure Works berjalan** | [Selesai] | [https://docs.google.com/document/d/1V443pcDMo8ZP1meIALPJdeeeEOEoPS4I5EJz3kemE3Q/edit?usp=sharing] |
+| **Repositori dan dosen diundang** | [Selesai] | [https://github.com/benbaeyas/dw-kelompok-4](https://github.com/benbaeyas/dw-kelompok-4) |
+| **Piagam proyek terisi lengkap** | [Selesai] | `docs/piagam_proyek.md` |
+| **5 pertanyaan bisnis dengan fakta & dimensi** | [Selesai] | `docs/pertanyaan_bisnis.md` |
+| **Pernyataan grain dalam satu kalimat** | [Selesai] | `docs/starschema_v1.md` |
+| **Rancang star schema versi 1** | [Selesai] | `docs/starschema_v1.md`, `docs/Bukti Gambar/starschema_v1.png`, `sql/Star_Schema-V1.sql` |
+| **Isi baris bus matrix tim** | [Selesai] | `docs/bus_matrix.md` |
+| **Profil data sumber tersimpan** | [Selesai] | `docs/profile_data_sumber.md` |
+| **Minimal 3 risiko dan penanganannya** | [Selesai] | `docs/risiko_&_penanganan.md` |
+| **Database Adventure Works berjalan** | [Selesai] | `docs/Bukti Gambar/database_adventure_works.png` |
+
+---
 
 ## 2. Kendala pengerjaan
 
 - **Perbedaan Penamaan Tabel Database:** Sempat terjadi _error_ karena format pemisah nama skema dan tabel (`sales.salespersonquotahistory` vs `sales_salespersonquotahistory`). Sudah diselesaikan dengan menyesuaikan kueri ke format _underscore_ sesuai dengan sumber database (MariaDB/MySQL port).
-- **Data NULL pada Wilayah:** Ditemukan bahwa 3 dari 17 Sales Person tidak memiliki `TerritoryID` di tabel profil utamanya, sehingga berpotensi menyebabkan relasi yang kosong (_null_) saat disambung ke dimensi wilayah. Kami berencana menggunakan `sales_salesterritoryhistory` atau membuat dimensi "Unassigned" saat proses ETL.
+- **Data NULL pada Wilayah:** Ditemukan bahwa 3 dari 17 Sales Person (ID 274, 285, 287) tidak memiliki `TerritoryID` di tabel profil utamanya, sehingga berpotensi menyebabkan relasi kosong saat join ke dimensi wilayah. Tim berencana memanfaatkan `sales_salesterritoryhistory` serta menyiapkan baris "Tidak diketahui" di `dim_wilayah`.
+
+---
 
 ## 3. Kendala tim
 
-Semua anggota tim dapat dihubungi dan pembagian kerja berjalan lancar sesuai dengan peran masing-masing. Komunikasi dilakukan rutin melalui Grup WhatsApp.
+Semua anggota tim dapat dihubungi dan pembagian kerja berjalan lancar sesuai peran masing-masing. Komunikasi dilakukan rutin melalui Grup WhatsApp.
+
+---
 
 ## 4. Keputusan yang butuh persetujuan sponsor
 
-- **Penanganan Data Target (Quota) yang Terbatas:** Target penjualan (`SalesQuota`) dari data sumber hanya tersedia hingga kuartal 1 tahun 2014, sedangkan data realisasi transaksi berlangsung hingga Juni 2014. Kami memohon persetujuan sponsor agar realisasi Q2 2014 dibiarkan tanpa perhitungan selisih target di dashboard akhir agar laporan tidak bias.
-- **Tabel Sumber Database:** Sesuai instruksi proyek, instalasi standar menggunakan PostgreSQL, namun sumber data awal kami diekstrak dari format MariaDB. Kami memohon konfirmasi ulang apakah perancangan DDL kami harus menggunakan standar dialek PostgreSQL atau bebas asalkan _star schema_ terbentuk sempurna.
+- **Penanganan Data Target (Quota) yang Terbatas:** Target penjualan (`SalesQuota`) dari data sumber hanya tersedia hingga kuartal 1 tahun 2014, sedangkan realisasi transaksi berlangsung hingga Juni 2014. Tim memohon persetujuan sponsor agar realisasi 2014 Q2 dibiarkan tanpa perhitungan selisih target (`target_penjualan = NULL`) agar laporan tidak bias.
+- **Dialek Database Sumber & Target:** Sumber Adventure Works yang digunakan tim merupakan port MariaDB/MySQL. Tim memohon konfirmasi penggunaan dialek MySQL/MariaDB untuk DDL Data Warehouse.
+
+---
 
 ## 5. Rencana pekan depan (Pekan 11)
 
 | Target | Penanggung jawab |
 | :--- | :--- |
-| Mengawal jadwal sprint ETL, memantau milestone integrasi data, serta menyiapkan draf laporan progres Pekan 12 | Benaya (Project Manager) |
-| Persiapan skrip DDL untuk Star Schema final | Nalendra (Data Modeler) |
-| Merancang awal transformasi dimensi SCD (ETL) | Jaya (ETL Developer) |
-| Menyiapkan kerangka skema Mondrian | Christian (OLAP Developer) |
-| Menyiapkan aset/library untuk Dashboard | Andhika (Dashboard Developer) |
+| Mengawal penyusunan desain Pekan 10 dan menyiapkan draf Laporan Progres Pekan 11 | Andreas Benaya (Project Manager) |
+| Memperbarui Star Schema ke versi 2 dan menyusun Source-to-Target Mapping (`docs/mapping.md`) | Nalendra Fadilah Saskara (Data Modeler) |
+| Menetapkan strategi SCD, urutan load, serta melakukan uji koneksi Pentaho Spoon | Muhammad Alvian Jaya (ETL Developer) |
+| Menyusun desain OLAP Cube (`docs/desain_cube.md`) beserta hierarki dan calculated member | Christian Starly (OLAP Developer) |
+| Merancang wireframe dashboard untuk seluruh 5 pertanyaan bisnis | Wahyu Pratama Andhika M. (Dashboard Developer) |
+
+---
 
 ## 6. Kontribusi anggota
 

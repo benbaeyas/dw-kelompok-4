@@ -1,172 +1,149 @@
-# Dokumentasi Desain ETL & Data Warehouse (Tugas Pekan 10)
+# Dokumentasi Desain ETL & Source-to-Target Mapping (Tugas Pekan 10 — Final 4 Dimensi)
 **Proyek:** Data Warehouse Evaluasi Kinerja Penjualan dan Pencapaian Target (Kinerja Sales vs Target)  
 **Kelompok:** Kelompok 4  
-**Skema:** Star Schema Versi 2 (`StarSchema2_New.sql` / `Diagram Schema 2_New.png`)  
-**Target Database:** `dw_kelompok_4` (`adn_kl4`)  
-**Sumber Database:** `adventureworks2`  
+**Skema:** Star Schema Versi 2 Final (`sql/ddl_kelompok-4.sql` / `docs/Bukti Gamber/starschema_v2.png`)  
+**Target Database:** `adn_kl4-v2` (`dw_kelompok_4`, MySQL/MariaDB)  
+**Sumber Database:** `dump-adventureworks` (`adventureworks2`, MySQL/MariaDB)  
+**Perubahan Terkait:** [CR-01](perubahan/CR-01.md) (Baris Target `produk_key = -2`), [CR-02](perubahan/CR-02.md) (4 Dimensi Murni OLTP tanpa `dim_kategori_kinerja` + `lookup_tanggal`)
+
+---
+
+# 1. Daftar Tabel Staging (13 Tabel)
+
+Seluruh tabel staging berada di database DW (`adn_kl4-v2`) dengan awalan `stg_`, tanpa constraint (`PK`/`FK`/`CHECK`), dan dikosongkan (`Truncate table`) setiap kali transformasi `t01_ekstrak.ktr` dijalankan:
+
+| No | Tabel Staging | Sumber OLTP (`dump-adventureworks`) | Dipakai Untuk |
+|:--:|---|---|---|
+| 1 | `stg_salesorderheader` | `sales_salesorderheader` | `fact_kinerja_sales_v2` |
+| 2 | `stg_salesorderdetail` | `sales_salesorderdetail` | `fact_kinerja_sales_v2` |
+| 3 | `stg_salespersonquotahistory` | `sales_salespersonquotahistory` | `fact_kinerja_sales_v2` |
+| 4 | `stg_salesterritoryhistory` | `sales_salesterritoryhistory` | `fact_kinerja_sales_v2` & `dim_wilayah` |
+| 5 | `stg_salesterritory` | `sales_salesterritory` | `dim_wilayah` |
+| 6 | `stg_countryregion` | `person_countryregion` | `dim_wilayah` |
+| 7 | `stg_salesperson` | `sales_salesperson` | `dim_sales_person` (SCD 2) & `fact_kinerja_sales_v2` |
+| 8 | `stg_person` | `person_person` | `dim_sales_person` (nama salesperson & nama manager) |
+| 9 | `stg_employee` | `humanresources_employee` | `dim_sales_person` (`jobtitle`, `hiredate`, `gender`, `organizationnode`) |
+| 10 | `stg_product` | `production_product` | `dim_produk` (`name`, `productnumber`, `color`, `standardcost`, `listprice`) |
+| 11 | `stg_productsubcategory` | `production_productsubcategory` | `dim_produk` |
+| 12 | `stg_productcategory` | `production_productcategory` | `dim_produk` |
+| 13 | `stg_productmodel` | `production_productmodel` | `dim_produk` (`model`) |
+
+*(Rincian kolom per tabel staging terdapat pada [dokumen mapping.md](dokumen%20mapping.md) dan `sql/staging_ddl.sql`).*
 
 ---
 
 # 2. Source-to-Target Mapping (STTM) Lengkap
 
-## Target: dim_tanggal   (SCD: tipe 0)
-Sumber utama: Generator Tanggal / Tabel Kalender Standar Kelas DW
+## Target: dim_tanggal (SCD: Tipe 0 — Standar Kelas v1.0)
+Sumber utama: Skrip standar sponsor `sql/dim_tanggal_mysql.sql` (2.192 baris: `2010-01-01` s.d. `2015-12-31` + baris `-1`). Tidak diubah oleh ETL.
 
 | Kolom target | Tipe | Tabel.kolom sumber | Transformasi | Aturan NULL |
-|--------------|------|--------------------|--------------|-------------|
-| tanggal_key | INT | dim_tanggal.tanggal_key | tanggal ke YYYYMMDD (contoh: 20110531) | -1 untuk baris default "Tidak diketahui" |
-| tanggal | DATE | dim_tanggal.tanggal | langsung (YYYY-MM-DD) | '1900-01-01' untuk key -1 |
-| tahun | INT | dim_tanggal.tanggal | ekstrak tahun: `YEAR(tanggal)` | 0 untuk key -1 |
-| semester | INT | dim_tanggal.tanggal | `CASE WHEN MONTH(tanggal) <= 6 THEN 1 ELSE 2 END` | 0 untuk key -1 |
-| kuartal | INT | dim_tanggal.tanggal | ekstrak kuartal: `QUARTER(tanggal)` | 0 untuk key -1 |
-| bulan | INT | dim_tanggal.tanggal | ekstrak bulan: `MONTH(tanggal)` | 0 untuk key -1 |
-| nama_bulan | VARCHAR(15) | dim_tanggal.tanggal | nama bulan: `MONTHNAME(tanggal)` (atau nama bulan Indonesia) | 'Tidak diketahui' untuk key -1 |
-| minggu_dalam_tahun | INT | dim_tanggal.tanggal | ekstrak minggu: `WEEK(tanggal)` / `WEEKOFYEAR(tanggal)` | 0 untuk key -1 |
-| tanggal_dalam_bulan | INT | dim_tanggal.tanggal | ekstrak hari dalam bulan: `DAY(tanggal)` | 0 untuk key -1 |
-| hari_dalam_minggu | INT | dim_tanggal.tanggal | ekstrak indeks hari: `DAYOFWEEK(tanggal)` | 0 untuk key -1 |
-| nama_hari | VARCHAR(15) | dim_tanggal.tanggal | nama hari: `DAYNAME(tanggal)` (atau nama hari Indonesia) | 'Tidak diketahui' untuk key -1 |
-| is_akhir_pekan | TINYINT(1) | dim_tanggal.tanggal | `CASE WHEN DAYOFWEEK(tanggal) IN (1, 7) THEN 1 ELSE 0 END` | 0 untuk key -1 |
-
----
-
-## Target: dim_wilayah   (SCD: tipe 1)
-Sumber utama: sales.salesterritory (sales_salesterritory), person.countryregion (person_countryregion)
-
-| Kolom target | Tipe | Tabel.kolom sumber | Transformasi | Aturan NULL |
-|--------------|------|--------------------|--------------|-------------|
-| wilayah_key | INT | - | surrogate key dari DW (AUTO_INCREMENT) | - |
-| territory_id | INT | sales_salesterritory.TerritoryID | langsung (natural key) | NULL untuk baris default "Tidak diketahui / Unassigned" |
-| nama_wilayah | VARCHAR(50) | sales_salesterritory.Name | langsung | 'Tidak diketahui' jika NULL / Unassigned |
-| kode_negara | VARCHAR(3) | sales_salesterritory.CountryRegionCode | langsung | 'NA' jika NULL |
-| nama_negara | VARCHAR(50) | person_countryregion.Name | lookup via CountryRegionCode | 'Tidak diketahui' jika NULL |
-| grup_wilayah | VARCHAR(50) | sales_salesterritory.Group | langsung | 'Tidak diketahui' jika NULL / Unassigned |
-| is_active | TINYINT(1) | - | default nilai aktif = 1 | 1 |
-
----
-
-## Target: dim_sales_person   (SCD: tipe 2)
-Sumber utama: sales.salesperson (sales_salesperson), humanresources.employee (humanresources_employee), person.person (person_person)
-
-| Kolom target | Tipe | Tabel.kolom sumber | Transformasi | Aturan NULL |
-|--------------|------|--------------------|--------------|-------------|
-| sales_person_key | INT | - | surrogate key dari DW (AUTO_INCREMENT) | - |
-| business_entity_id | INT | sales_salesperson.BusinessEntityID | langsung (natural key) | Tidak boleh NULL |
-| nama_lengkap | VARCHAR(150) | person_person.FirstName, MiddleName, LastName | `CONCAT_WS(' ', FirstName, MiddleName, LastName)` | 'Tidak diketahui' jika NULL |
-| jabatan | VARCHAR(100) | humanresources_employee.JobTitle | langsung (join BusinessEntityID) | 'Tidak diketahui' jika NULL |
-| tanggal_masuk | DATE | humanresources_employee.HireDate | langsung (format DATE) | '1900-01-01' jika NULL |
-| komisi_pct | DECIMAL(5,4) | sales_salesperson.CommissionPct | langsung | default 0.0000 jika NULL |
-| bonus | DECIMAL(15,2) | sales_salesperson.Bonus | langsung | default 0.00 jika NULL |
-| row_effective_date | DATE | - | tanggal efektif record SCD Tipe 2 (`CURRENT_DATE` saat load / tanggal riwayat) | `CURRENT_DATE` |
-| row_expiry_date | DATE | - | tanggal kadaluarsa record SCD Tipe 2 (default record aktif = '9999-12-31') | '9999-12-31' |
-
----
-
-## Target: dim_produk   (SCD: tipe 1)
-Sumber utama: production.product (production_product), production.productsubcategory (production_productsubcategory), production.productcategory (production_productcategory)
-
-| Kolom target | Tipe | Tabel.kolom sumber | Transformasi | Aturan NULL |
-|--------------|------|--------------------|--------------|-------------|
-| produk_key | INT | - | surrogate key dari DW (AUTO_INCREMENT) | - |
-| product_id | INT | production_product.ProductID | langsung (natural key) | Tidak boleh NULL (default 0 untuk baris dummy 'Tanpa Produk') |
-| nama_produk | VARCHAR(50) | production_product.Name | langsung | 'Tidak diketahui' jika NULL |
-| nomor_produk | VARCHAR(25) | production_product.ProductNumber | langsung | 'Tidak diketahui' jika NULL |
-| sub_kategori | VARCHAR(50) | production_productsubcategory.Name | lookup / join via ProductSubcategoryID | 'Tanpa Sub Kategori' jika NULL |
-| kategori | VARCHAR(50) | production_productcategory.Name | lookup / join via ProductCategoryID | 'Tanpa Kategori' jika NULL |
-| list_price | DECIMAL(15,2) | production_product.ListPrice | langsung | default 0.00 jika NULL |
-
----
-
-## Target: dim_kategori_kinerja (SCD: Tipe 1)
-
-Sumber utama: Tabel Referensi Klasifikasi Kinerja DW / Junk Dimension (ETL Rule)
-
-| Kolom Target | Tipe | Tabel.Kolom Sumber | Transformasi | Aturan NULL |
 |---|---|---|---|---|
-| `kategori_kinerja_key` | INT | - | Surrogate key dari DW (AUTO_INCREMENT) | - |
-| `kode_kategori` | VARCHAR(10) | - | Pemetaan kode kategori: 'TERCAPAI', 'BELUM_TERCAPAI', 'TANPA_TARGET', 'TARGET_SAJA' | Tidak boleh NULL |
-| `nama_kategori` | VARCHAR(50) | - | Pemetaan label: 'Tercapai', 'Belum Tercapai', 'Tanpa Target', 'Target Tanpa Realisasi' | Tidak boleh NULL |
-| `keterangan_rentang` | VARCHAR(100) | - | Deskripsi batasan: 'Realisasi >= Target (>= 100%)', 'Realisasi < Target (< 100%)', 'Realisasi ada, Target NULL (Q2 2014)', 'Target ada, Realisasi 0.00' | NULL jika tidak ada keterangan spesifik |
+| `tanggal_key` | INT | Skrip standar dosen v1.0 | Format `YYYYMMDD` (contoh: `20130315`) | `-1` untuk baris "Tidak diketahui" |
+| `tanggal` | DATE | Skrip standar dosen v1.0 | Tanggal kalender (`YYYY-MM-DD`) | `'1900-01-01'` untuk key `-1` |
+| `tahun` | INT | Skrip standar dosen v1.0 | `YEAR(d)` | `0` untuk key `-1` |
+| `semester` | INT | Skrip standar dosen v1.0 | `IF(MONTH(d) <= 6, 1, 2)` | `0` untuk key `-1` |
+| `kuartal` | INT | Skrip standar dosen v1.0 | `QUARTER(d)` (`1` s.d. `4`) | `0` untuk key `-1` |
+| `bulan` | INT | Skrip standar dosen v1.0 | `MONTH(d)` (`1` s.d. `12`) | `0` untuk key `-1` |
+| `nama_bulan` | VARCHAR(15) | Skrip standar dosen v1.0 | Nama bulan bahasa Indonesia (`Januari`–`Desember`) | `'Tidak diketahui'` untuk key `-1` |
+| `minggu_dalam_tahun` | INT | Skrip standar dosen v1.0 | `WEEK(d, 3)` (ISO 8601) | `0` untuk key `-1` |
+| `tanggal_dalam_bulan` | INT | Skrip standar dosen v1.0 | `DAY(d)` (`1` s.d. `31`) | `0` untuk key `-1` |
+| `hari_dalam_minggu` | INT | Skrip standar dosen v1.0 | `WEEKDAY(d) + 1` (Senin = 1 ... Minggu = 7) | `0` untuk key `-1` |
+| `nama_hari` | VARCHAR(15) | Skrip standar dosen v1.0 | Nama hari bahasa Indonesia (`Senin`–`Minggu`) | `'Tidak diketahui'` untuk key `-1` |
+| `is_akhir_pekan` | TINYINT(1) | Skrip standar dosen v1.0 | `WEEKDAY(d) >= 5` (`1` Sabtu/Minggu, `0` lainnya) | `0` untuk key `-1` |
 
 ---
 
-## Target: fact_kinerja_sales_v2   (grain: Satu baris per sales person per kuartal per wilayah per produk)
+## Target: dim_wilayah (SCD: Tipe 1)
+Sumber utama: `stg_salesterritory` (`sales_salesterritory`), `stg_countryregion` (`person_countryregion`)
+
 | Kolom target | Tipe | Tabel.kolom sumber | Transformasi | Aturan NULL |
-|--------------|------|--------------------|--------------|-------------|
-| tanggal_kuartal_key | INT | sales_salesorderheader.OrderDate, sales_salespersonquotahistory.QuotaDate | Koreksi waktu `DATE_ADD(orderdate, INTERVAL 330 MINUTE)`, ambil awal kuartal kalender, tanggal ke YYYYMMDD, lookup `dim_tanggal.tanggal_key` | -1 jika tanggal tidak valid |
-| sales_person_key | INT | sales_salesorderheader.SalesPersonID, sales_salespersonquotahistory.BusinessEntityID | lookup ke `dim_sales_person.sales_person_key` berdasarkan BusinessEntityID | -1 jika sales person tidak ditemukan |
-| wilayah_key | INT | sales_salesterritoryhistory.TerritoryID, sales_salesperson.TerritoryID | Wilayah penugasan kuartalan akhir periode (atau fallback ke territoryid sales person), lookup ke `dim_wilayah.wilayah_key` | 0 (baris 'Tidak diketahui / Unassigned' di `dim_wilayah`) |
-| produk_key | INT | sales_salesorderdetail.ProductID | lookup ke `dim_produk.produk_key` berdasarkan ProductID | 0 (baris 'Tanpa Produk / Non-Product' jika ada baris kuota murni) |
-| target_penjualan | DECIMAL(15,2) | sales_salespersonquotahistory.SalesQuota | Kuota target penjualan kuartalan sales person dari sistem sumber | NULL jika kuartal tidak memiliki target kuota (misal: 2014 Q2) |
-| realisasi_penjualan | DECIMAL(15,2) | sales_salesorderdetail.LineTotal | `SUM(LineTotal)` transaksi reseller ber-salesperson dalam kuartal bersangkutan | 0.00 jika hanya terdapat target tanpa realisasi penjualan |
-| selisih_realisasi_target | DECIMAL(15,2) | - | formula: `realisasi_penjualan - target_penjualan` | NULL jika `target_penjualan` bernilai NULL |
-| jumlah_terjual | INT | sales_salesorderdetail.OrderQty | `SUM(OrderQty)` unit produk yang terjual dalam kuartal bersangkutan | 0 jika tidak ada realisasi pesanan |
-| kategori_kinerja_key | INT | - | Evaluasi performa target vs realisasi, lookup ke `dim_kategori_kinerja.kategori_kinerja_key` ('Tercapai', 'Belum Tercapai', 'Tanpa Target', 'Target Tanpa Realisasi') | lookup key untuk 'Tanpa Target' jika target NULL |
+|---|---|---|---|---|
+| `wilayah_key` | INT | - | Surrogate key buatan DW (`AUTO_INCREMENT`) | `-1` untuk baris "Tidak diketahui" |
+| `territory_id` | INT | `sales_salesterritory.TerritoryID` | Langsung (natural key, `UNIQUE`) | `NULL` hanya pada baris `-1` |
+| `nama_wilayah` | VARCHAR(50) | `sales_salesterritory.Name` | Langsung | `'Tidak diketahui'` |
+| `kode_negara` | VARCHAR(3) | `sales_salesterritory.CountryRegionCode` | `COALESCE(countryregioncode, 'N/A')` | `'N/A'` |
+| `nama_negara` | VARCHAR(50) | `person_countryregion.Name` | `LEFT JOIN` via `CountryRegionCode` | `'Tidak diketahui'` |
+| `grup_wilayah` | VARCHAR(50) | `sales_salesterritory.Group` | `COALESCE(grup, 'Tidak diketahui')` | `'Tidak diketahui'` |
+| `is_active` | TINYINT(1) | `sales_salesperson`, `sales_salesterritoryhistory` | `1` bila ada salesperson aktif / riwayat `enddate IS NULL`, selain itu `0` | `1` |
+
+---
+
+## Target: dim_produk (SCD: Tipe 1 — Conformed Dimension)
+Sumber utama: `stg_product` (`production_product`), `stg_productsubcategory`, `stg_productcategory`, `stg_productmodel`
+
+| Kolom target | Tipe | Tabel.kolom sumber | Transformasi | Aturan NULL |
+|---|---|---|---|---|
+| `produk_key` | INT | - | Surrogate key buatan DW (`AUTO_INCREMENT`) | `-1` = Tidak diketahui; **`-2`** = Tanpa Produk (baris target) |
+| `product_id` | INT | `production_product.ProductID` | Langsung (natural key, `UNIQUE`) | `-1` dan `-2` pada baris sentinel |
+| `nama_produk` | VARCHAR(50) | `production_product.Name` | Langsung | `'Tidak diketahui'` |
+| `nomor_produk` | VARCHAR(25) | `production_product.ProductNumber` | Langsung | `'N/A'` |
+| `sub_kategori` | VARCHAR(50) | `production_productsubcategory.Name` | `LEFT JOIN` via `ProductSubcategoryID` | `'Tanpa Sub Kategori'` |
+| `kategori` | VARCHAR(50) | `production_productcategory.Name` | `LEFT JOIN` via `ProductCategoryID` | `'Tanpa Kategori'` |
+| `model` | VARCHAR(50) | `production_productmodel.Name` | `LEFT JOIN` via `ProductModelID` | `'Tanpa Model'` |
+| `warna` | VARCHAR(15) | `production_product.Color` | `COALESCE(NULLIF(TRIM(color), ''), 'Tidak ada')` | `'Tidak ada'` |
+| `standard_cost` | DECIMAL(14,4) | `production_product.StandardCost` | `COALESCE(standardcost, 0)` | `0.0000` |
+| `list_price` | DECIMAL(14,4) | `production_product.ListPrice` | `COALESCE(listprice, 0)` | `0.0000` |
+
+---
+
+## Target: dim_sales_person (SCD: Tipe 2)
+Sumber utama: `stg_salesperson` (`sales_salesperson`), `stg_person` (`person_person`), `stg_employee` (`humanresources_employee`)
+
+| Kolom target | Tipe | Tabel.kolom sumber | Transformasi | Aturan NULL |
+|---|---|---|---|---|
+| `sales_person_key` | INT | - | Surrogate key buatan DW (`AUTO_INCREMENT`) | `-1` untuk baris "Tidak diketahui" |
+| `business_entity_id` | INT | `sales_salesperson.BusinessEntityID` | Langsung (natural key, `UNIQUE` bersama `row_effective_date`) | `-1` pada baris default |
+| `nama_lengkap` | VARCHAR(150) | `person_person.FirstName, MiddleName, LastName` | `TRIM(CONCAT_WS(' ', firstname, middlename, lastname))` (SCD Tipe 1) | `'Tidak diketahui'` |
+| `jabatan` | VARCHAR(100) | `humanresources_employee.JobTitle` | `LEFT JOIN` via `BusinessEntityID` (SCD Tipe 2) | `'Tidak diketahui'` |
+| `gender` | CHAR(1) | `humanresources_employee.Gender` | Langsung (`'M'` / `'F'`, SCD Tipe 1) | `'U'` |
+| `manager_id` | INT | `humanresources_employee.BusinessEntityID` (parent `OrganizationNode`) | Self-join `stg_employee` ke node induk `OrganizationNode` (SCD Tipe 2) | `-1` |
+| `nama_manager` | VARCHAR(150) | `person_person` (untuk `manager_id`) | `CONCAT_WS(' ', FirstName, MiddleName, LastName)` atasan (SCD Tipe 2) | `'Tidak diketahui'` |
+| `tanggal_masuk` | DATE | `humanresources_employee.HireDate` | Format `DATE` (SCD Tipe 1) | `'1900-01-01'` |
+| `komisi_pct` | DECIMAL(5,4) | `sales_salesperson.CommissionPct` | `CAST(COALESCE(commissionpct, 0) AS DECIMAL(5,4))` (SCD Tipe 2) | `0.0000` |
+| `bonus` | DECIMAL(14,4) | `sales_salesperson.Bonus` | `CAST(COALESCE(bonus, 0) AS DECIMAL(14,4))` (SCD Tipe 2) | `0.0000` |
+| `row_effective_date` | DATE | - | Versi pertama `'1900-01-01'`, versi perubahan berikutnya `CURDATE()` | `'1900-01-01'` |
+| `row_expiry_date` | DATE | - | Versi aktif `'9999-12-31'`, versi lama ditutup `DATE_SUB(CURDATE(), INTERVAL 1 DAY)` | `'9999-12-31'` |
+
+---
+
+## Target: fact_kinerja_sales_v2
+**Grain:** *Satu baris mewakili realisasi penjualan satu sales person dalam satu kuartal kalender untuk satu wilayah dan satu produk tertentu, ditambah satu baris target kuartalan per sales person per wilayah pada `produk_key = -2`.*
+
+| Kolom target | Tipe | Tabel.kolom sumber | Transformasi | Aturan NULL |
+|---|---|---|---|---|
+| `tanggal_kuartal_key` | INT | `sales_salesorderheader.OrderDate`, `sales_salespersonquotahistory.QuotaDate` | Konversi ke tanggal awal kuartal (`DATE`), lalu **`Database Lookup` (`lookup_tanggal`)** ke `dim_tanggal.tanggal` mengambil `tanggal_key` | `-1` (jika tanggal tidak ditemukan di `dim_tanggal`) |
+| `sales_person_key` | INT | `sales_salesorderheader.SalesPersonID`, `sales_salespersonquotahistory.BusinessEntityID` | **`Database Lookup`** ke `dim_sales_person` (`business_entity_id` dan `row_effective_date <= tanggal_kuartal <= row_expiry_date`) | `-1` |
+| `wilayah_key` | INT | `sales_salesterritoryhistory.TerritoryID`, `sales_salesperson.TerritoryID` | Wilayah penugasan beririsan kuartal paling baru (`sales_salesterritoryhistory`), fallback `sales_salesperson.TerritoryID`, lalu **`Database Lookup`** ke `dim_wilayah` | `-1` (untuk 3 Sales Manager tanpa teritori) |
+| `produk_key` | INT | `sales_salesorderdetail.ProductID` | **`Database Lookup`** ke `dim_produk` via `product_id`. Untuk baris target kuartalan (CR-01) dikirim `product_id = -2` → `produk_key = -2` | `-1` (produk tidak ditemukan) / `-2` (baris target) |
+| `target_penjualan` | DECIMAL(14,4) | `sales_salespersonquotahistory.SalesQuota` | `SUM(salesquota)` per salesperson per kuartal; diisi **hanya pada baris `produk_key = -2`** | `NULL` pada baris produk riil & kuartal tanpa target (2014 Q2) |
+| `realisasi_penjualan` | DECIMAL(14,4) | `sales_salesorderdetail` (`OrderQty`, `UnitPrice`, `UnitPriceDiscount`) | `ROUND(SUM(orderqty * unitprice * (1 - unitpricediscount)), 4)` untuk `OnlineOrderFlag = 0 AND SalesPersonID IS NOT NULL` | `0.0000` pada baris target `-2` |
+| `selisih_realisasi_target` | DECIMAL(14,4) | Hasil agregasi staging | `ROUND(total_realisasi_kuartal - target_penjualan, 4)` pada baris `produk_key = -2` | `NULL` pada baris produk riil & kuartal tanpa target |
+| `jumlah_terjual` | INT | `sales_salesorderdetail.OrderQty` | `SUM(orderqty)` per `(kuartal, salesperson, wilayah, produk)` | `0` pada baris target `-2` |
 
 ---
 
 # 3. Strategi SCD Tiap Dimensi
 
-Sesuai instruksi Tugas Pekan 10, berikut adalah penetapan tipe *Slowly Changing Dimension* (SCD) untuk kolom-kolom penting di setiap dimensi beserta alasan bisnis dan teknisnya:
-
 | Nama Dimensi | Tipe SCD | Kolom Penting Terkait | Alasan Pemilihan Tipe SCD |
 |---|---|---|---|
-| **`dim_sales_person`** | **SCD Tipe 2** | `jabatan`, `komisi_pct`, `bonus`, `row_effective_date`, `row_expiry_date` | **Melacak Riwayat Historis Karyawan:** Staf penjualan dapat dipromosikan (misal: dari *Sales Representative* menjadi *Sales Manager*) atau mengalami perubahan persentase komisi. Jika nilai lama ditimpa (Tipe 1), transaksi penjualan masa lalu akan terikat ke jabatan atau komisi yang baru, sehingga evaluasi kinerja historis menjadi bias. Dengan **SCD Tipe 2**, ketika jabatan atau komisi berubah, baris lama ditutup (`row_expiry_date = tanggal_perubahan`) dan baris baru dibuat dengan surrogate key baru (`row_effective_date = tanggal_perubahan, row_expiry_date = '9999-12-31'`). Hal ini sangat krusial untuk menjawab **Pertanyaan Bisnis 5** (evaluasi skema komisi terhadap performa target). |
-| **`dim_sales_person`** | **SCD Tipe 1** | `nama_lengkap` | **Koreksi Data / Typo:** Jika terjadi kesalahan pengetikan nama staf penjualan pada sistem operasional, nama lama cukup ditimpa dengan nama yang benar tanpa perlu membuat versi baris baru. |
-| **`dim_sales_person`** | **SCD Tipe 0** | `business_entity_id`, `tanggal_masuk` | **Atribut Permanen:** ID entitas pegawai dan tanggal pertama kali bekerja (*hire date*) bersifat tetap dan tidak pernah berubah sepanjang karier pegawai. |
-| **`dim_wilayah`** | **SCD Tipe 1** | `nama_wilayah`, `grup_wilayah`, `is_active` | **Pembaruan Deskripsi Terkini:** Struktur wilayah geografis pada dasarnya bersifat stabil. Jika terjadi perubahan penamaan wilayah atau perubahan pengelompokan grup teritori, nilai lama ditimpa (SCD Tipe 1). Riwayat penugasan staf ke wilayah yang berbeda antar-waktu telah dilacak secara kuartalan di tabel fakta melalui `sales_salesterritoryhistory`. |
-| **`dim_wilayah`** | **SCD Tipe 0** | `territory_id`, `kode_negara` | **Kunci Alami Permanen:** Kode wilayah dan kode ISO negara (*CountryRegionCode*) bersifat permanen. |
-| **`dim_produk`** | **SCD Tipe 1** | `nama_produk`, `nomor_produk`, `sub_kategori`, `kategori`, `list_price` | **Katalog Produk Standar:** Sesuai arahan sponsor kelas DW, `dim_produk` menggunakan struktur standar SCD Tipe 1. Jika ada pembaruan nama atau kategori produk, nilai lama ditimpa sehingga analisis pelaporan selalu mencerminkan struktur katalog barang terbaru. |
-| **`dim_tanggal`** | **SCD Tipe 0** | Seluruh kolom (`tanggal_key`, `tanggal`, `tahun`, `semester`, `kuartal`, `bulan`, dst.) | **Dimensi Waktu Statis (Immutable):** Kalender bersifat pasti dan tidak akan pernah berubah. Sekali digenerate, data dimensi waktu tidak pernah dimodifikasi maupun ditimpa. |
-| **`dim_kategori_kinerja`** | **SCD Tipe 1** | `kode_kategori`, `nama_kategori`, `keterangan_rentang` | **Pembaruan Label & Deskripsi Terkini (Junk Dimension):** Menampung kategori performa (*Tercapai*, *Belum Tercapai*, *Tanpa Target*, *Target Tanpa Realisasi*). Menggunakan **SCD Tipe 1** agar apabila manajemen melakukan penyesuaian redaksional pada label nama kategori, kode, atau penjelasan batas rentang, nilai lama langsung ditimpa (*overwrite*) sehingga seluruh tampilan laporan visual dan OLAP cube secara konsisten mencerminkan pengelompokan kebijakan terbaru. |
+| **`dim_tanggal`** | **SCD Tipe 0** | Seluruh kolom | Kalender standar sponsor v1.0 bersifat statis (*immutable*), tidak pernah berubah. |
+| **`dim_wilayah`** | **SCD Tipe 1** | `nama_wilayah`, `nama_negara`, `grup_wilayah`, `is_active` | Perubahan deskripsi/status wilayah cukup ditimpa (*overwrite*); riwayat mutasi wilayah salesperson dilacak per kuartal melalui `sales_salesterritoryhistory` di fakta. |
+| **`dim_produk`** | **SCD Tipe 1** | `nama_produk`, `nomor_produk`, `sub_kategori`, `kategori`, `model`, `warna`, `standard_cost`, `list_price` | Katalog produk standar; fokus analisis pada realisasi vs target dan bauran produk terkini (SCD Tipe 2 telah diterapkan pada `dim_sales_person`). |
+| **`dim_sales_person`** | **SCD Tipe 2** | `jabatan`, `komisi_pct`, `bonus`, `manager_id`, `nama_manager` (`row_effective_date`, `row_expiry_date`) | **Melacak Riwayat Historis Staf Penjualan:** Mutasi jabatan, perubahan komisi/bonus, atau perpindahan atasan manajer membuat baris versi baru sehingga kinerja kuartal masa lalu tetap dibaca sesuai kondisi saat transaksi terjadi. |
+| **`dim_sales_person`** | **SCD Tipe 1** | `nama_lengkap`, `tanggal_masuk`, `gender` | Perubahan pada nama/gender/tanggal masuk hanya merupakan koreksi administratif (*typo*), tidak perlu membuat versi baru. |
 
-# 4. Daftar Urutan Load (Dari Staging Sampai Fakta)
+---
 
-Proses pemuatan data (*data pipeline*) di ETL Pentaho Data Integration (PDI) harus dieksekusi secara berurutan mengikuti hierarki dependensi integritas referensial (Foreign Key):
+# 4. Urutan Load Data (Staging hingga Fakta)
 
-```mermaid
-flowchart TD
-    subgraph STAGING [Tahap 1: Ekstraksi ke Staging Area]
-        S1["stg_sales_order<br/>(Pesanan Reseller + Koreksi Waktu +330 Mnt)"]
-        S2["stg_sales_quota<br/>(Target Kuota Kuartalan)"]
-        S3["stg_territory_history<br/>(Riwayat Penugasan Wilayah SP)"]
-        S4["stg_employee_salesperson<br/>(Master Staf Sales + Pegawai + Person)"]
-        S5["stg_product_catalog<br/>(Master Produk + Subkategori + Kategori)"]
-    end
-
-    subgraph DIM_INDEPENDENT [Tahap 2: Load Dimensi Independen & Referensi]
-        D1["dim_tanggal (SCD 0)"]
-        D2["dim_kategori_kinerja (SCD 0)"]
-        D3["dim_wilayah (SCD 1)"]
-        D4["dim_produk (SCD 1)"]
-    end
-
-    subgraph DIM_DEPENDENT [Tahap 3: Load Dimensi Dependen]
-        D5["dim_sales_person (SCD 2)<br/>(Evaluasi Riwayat Jabatan & Komisi)"]
-    end
-
-    subgraph FACT [Tahap 4: Agregasi & Load Tabel Fakta]
-        F1["fact_kinerja_sales_v2<br/>(Join Kuota + Realisasi + Lookup All Keys)"]
-    end
-
-    S1 & S2 & S3 & S4 & S5 --> DIM_INDEPENDENT
-    S4 --> D5
-    DIM_INDEPENDENT --> FACT
-    D5 --> FACT
-    S1 & S2 & S3 --> FACT
-```
-
-### Tabel Rincian Urutan Eksekusi Load:
-
-| Urutan | Nama Tabel Target | Layer / Tipe Tabel | Sumber Data Ekstraksi | Deskripsi Transformasi & Tugas ETL |
-|---|---|---|---|---|
-| **1** | `stg_sales_order` | Staging Area | `sales_salesorderheader`, `sales_salesorderdetail` | Ekstraksi transaksi reseller (`salespersonid IS NOT NULL`), terapkan koreksi pergeseran waktu `DATE_ADD(orderdate, INTERVAL 330 MINUTE)`, simpan data nota dan detail pesanan. |
-| **2** | `stg_sales_quota` | Staging Area | `sales_salespersonquotahistory` | Ekstraksi kuota target penjualan per kuartal untuk 17 sales person, validasi ketiadaan duplikat grain. |
-| **3** | `stg_territory_history` | Staging Area | `sales_salesterritoryhistory` | Ekstraksi riwayat penugasan wilayah staf sales (`StartDate`, `EndDate`) untuk resolusi wilayah kuartalan. |
-| **4** | `stg_employee_salesperson` | Staging Area | `sales_salesperson`, `humanresources_employee`, `person_person` | Ekstraksi gabungan profil pegawai sales: jabatan, tanggal masuk, komisi, bonus, dan nama lengkap. |
-| **5** | `stg_product_catalog` | Staging Area | `production_product`, `productsubcategory`, `productcategory` | Ekstraksi data katalog produk beserta hierarki subkategori dan kategori barang. |
-| **6** | `dim_tanggal` | Dimensi (SCD 0) | Skrip Kalender Standar DW | Bangkitkan tabel kalender (2011 s/d 2014) dengan atribut waktu lengkap dan baris dummy default `tanggal_key = -1`. |
-| **7** | `dim_kategori_kinerja` | Dimensi (SCD 0) | Data Referensi DW | Masukkan 4 baris klasifikasi evaluasi target: *TERCAPAI*, *BELUM_TERCAPAI*, *TANPA_TARGET*, *TARGET_SAJA*. |
-| **8** | `dim_wilayah` | Dimensi (SCD 1) | `sales_salesterritory`, `person_countryregion` | Muat master wilayah pemasaran, kode negara, dan grup wilayah. Sediakan surrogate key `wilayah_key = 0` (Unassigned) untuk manajer tanpa wilayah. |
-| **9** | `dim_produk` | Dimensi (SCD 1) | `stg_product_catalog` | Muat master katalog produk dengan SCD Tipe 1. Sediakan baris dummy `produk_key = 0` (*Tanpa Produk*) untuk baris kuota murni. |
-| **10** | `dim_sales_person` | Dimensi (SCD 2) | `stg_employee_salesperson` | Terapkan logika **SCD Tipe 2**: periksa apakah terjadi perubahan `jabatan` atau `komisi_pct`. Jika ada perubahan, tutup record lama (`row_expiry_date = CURRENT_DATE`) dan buat record baru (`row_effective_date = CURRENT_DATE`, `row_expiry_date = '9999-12-31'`). |
-| **11** | `fact_kinerja_sales_v2` | Tabel Fakta | `stg_sales_order`, `stg_sales_quota`, `stg_territory_history` | 1. Agregasi realisasi penjualan (`SUM(LineTotal)`) dan kuantitas (`SUM(OrderQty)`) per kuartal, sales person, wilayah penugasan akhir kuartal, dan produk.<br>2. Gabungkan dengan kuota target melalui FULL OUTER JOIN pada kunci `(sales_person, tahun, kuartal)`.<br>3. Lookup surrogate keys ke `dim_tanggal`, `dim_sales_person`, `dim_wilayah`, dan `dim_produk`.<br>4. Hitung selisih nominal (`realisasi - target`).<br>5. Klasifikasikan rasio pencapaian ke `dim_kategori_kinerja`.<br>6. Insert ke tabel fakta. |
+Orkestrasi pada `etl/job_utama.kjb` berjalan berurutan sebagai berikut:
+1. **Prasyarat (sekali di awal):** Pasang `sql/dim_tanggal_mysql.sql` (2.192 baris) dan jalankan `sql/ddl_kelompok-4.sql` (membuat 3 dimensi + baris sentinel `-1`/`-2` + tabel fakta `fact_kinerja_sales_v2`).
+2. **Entri SQL 1 (`staging_ddl.sql`):** Memastikan seluruh 13 tabel `stg_*` tersedia di database DW `adn_kl4-v2`.
+3. **Transformasi 1 (`t01_ekstrak.ktr`):** Mengekstrak 13 tabel sumber dari `dump-adventureworks` ke 13 tabel `stg_*` secara paralel dengan opsi `Truncate table` aktif.
+4. **Entri SQL 2 (`kosongkan_dw.sql`):** Mengosongkan `fact_kinerja_sales_v2`, lalu dimensi SCD Tipe 1 (`dim_produk` kecuali `-1`/`-2` dan `dim_wilayah` kecuali `-1`), **tanpa menyentuh** `dim_tanggal` dan riwayat SCD Tipe 2 `dim_sales_person`.
+5. **Transformasi 2 (`t02_dim_wilayah.ktr`):** Memuat `dim_wilayah` (SCD Tipe 1).
+6. **Transformasi 3 (`t03_dim_produk.ktr`):** Memuat `dim_produk` (SCD Tipe 1, termasuk `model`, `warna`, `standard_cost`).
+7. **Transformasi 4 (`t04_dim_sales_person.ktr`):** Memuat `dim_sales_person` dengan mekanisme **SCD Tipe 2** (`jabatan`, `komisi_pct`, `bonus`, `manager_id`, `nama_manager`) dan **SCD Tipe 1** (`nama_lengkap`, `tanggal_masuk`, `gender`).
+8. **Transformasi 5 (`t10_fact_kinerja_sales.ktr`):** Membentuk baris realisasi + baris target (`-2`), melakukan **4 `Database Lookup`** (`dim_tanggal`, `dim_sales_person` berbasis rentang tanggal efektif, `dim_wilayah`, `dim_produk` — semuanya default `-1`), lalu menulis ke `fact_kinerja_sales_v2`.
+9. **Verifikasi (`rekonsiliasi.sql`):** Menjalankan kueri rekonsiliasi staging vs fakta (memastikan selisih nol dan job aman dijalankan 2x berturut-turut).

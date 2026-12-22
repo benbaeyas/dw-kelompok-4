@@ -2,12 +2,12 @@
 
 **Kelompok:** 4 (Empat)  
 **Proses Bisnis:** Kinerja Sales vs Target  
-**Database Target:** `newadn_kl4-v2` (Tabel Fakta: `fact_kinerja_sales_v2`)  
+**Database Target:** `adn_kl4-v2` (Tabel Fakta: `fact_kinerja_sales_v2`)  
 
 > **Catatan Sumber Dokumen:**  
-> Dokumentasi ini disusun dari dua berkas implementasi OLAP Cube Mondrian pada Pentaho Schema Workbench 3.14:
-> 1. **`olap/schema.xml`** — Mendefinisikan struktur kubus multidimensi (*cube*), pemetaan tabel dimensi dan fakta, hierarki *drill-down*, *base measure*, serta *calculated member*.
-> 2. **`olap/query.mdx`** — Berisi 7 blok perintah kueri MDX (*Multidimensional Expressions*) untuk memvalidasi urutan bulan kalender (Uji 0) dan menjawab 5 pertanyaan bisnis utama (Q1–Q5).
+> Dokumentasi ini disusun dari dua berkas implementasi OLAP Cube Mondrian pada Pentaho Schema Workbench 3.14 (skema final 4 dimensi murni OLTP pasca-CR-02):
+> 1. **`olap/schema.xml`** — Mendefinisikan struktur kubus multidimensi (*cube*), pemetaan 4 tabel dimensi dan tabel fakta, hierarki *drill-down* (termasuk `Berdasarkan Model` pada `Produk` serta `Berdasarkan Manajer` dan `Berdasarkan Komisi` pada `Sales Person`), *base measure*, serta *calculated member*.
+> 2. **`olap/query.mdx`** — Berisi 8 blok perintah kueri MDX (*Multidimensional Expressions*) untuk memvalidasi urutan bulan kalender (Uji 0) dan menjawab 5 pertanyaan bisnis utama (Q1, Q2 Ringkas, Q2 Lengkap, Q3, Q4A, Q4B, Q5).
 
 ---
 
@@ -50,12 +50,15 @@
 #### C. Tiga Dimensi di Dalam Cube (`Wilayah`, `Produk`, `Sales Person`)
 1. **Dimensi `Wilayah` (`foreignKey="wilayah_key"` $\rightarrow$ `dim_wilayah`):**
    - Memiliki anggota puncak `Semua Wilayah` dan jalur *drill-down* 3 tingkat: **`Grup Wilayah`** (`grup_wilayah`) $\rightarrow$ **`Negara`** (`nama_negara`) $\rightarrow$ **`Wilayah`** (`nama_wilayah`).
-2. **Dimensi `Produk` (`foreignKey="produk_key"` $\rightarrow$ `dim_produk`):**
-   - Memiliki anggota puncak `Semua Produk` dan jalur *drill-down* 3 tingkat: **`Kategori`** (`kategori`) $\rightarrow$ **`Subkategori`** (`sub_kategori`) $\rightarrow$ **`Produk`** (memakai `product_id` sebagai kunci dan `nama_produk` sebagai label tampilan).
-3. **Dimensi `Sales Person` (`foreignKey="sales_person_key"` $\rightarrow$ `dim_sales_person`):**
-   - Memiliki **2 hierarki** berbeda pada satu dimensi yang sama:
+2. **Dimensi `Produk` (`foreignKey="produk_key"` → `dim_produk`):**
+   - Memiliki **2 hierarki**:
+     - **Hierarki Utama (tanpa `name`):** Anggota puncak `Semua Produk`, jalur *drill-down* 3 tingkat: **`Kategori`** (`kategori`) → **`Subkategori`** (`sub_kategori`) → **`Produk`** (`product_id` / `nama_produk`) yang dilengkapi `<Property>` untuk atribut **`Warna`** (`warna`) dan **`Model`** (`model`).
+     - **Hierarki Kedua (`name="Berdasarkan Model"`):** Anggota puncak `Semua Model`, jalur **`Model`** (`model`) → **`Produk`** (`product_id` / `nama_produk`).
+3. **Dimensi `Sales Person` (`foreignKey="sales_person_key"` → `dim_sales_person`):**
+   - Memiliki **3 hierarki** pada satu dimensi yang sama (tanpa over-splitting tabel dimensi):
      - **Hierarki Utama (tanpa atribut `name`):** Puncaknya `Semua Sales Person`, turun ke **`Jabatan`** (`jabatan`) lalu **`Sales Person`** (`business_entity_id` dengan tampilan `nama_lengkap`). Atribut `uniqueMembers="false"` dipasang karena satu *salesperson* bisa memiliki lebih dari satu baris riwayat perubahan (*SCD Type 2*).
-     - **Hierarki Kedua (`name="Berdasarkan Komisi"`):** Puncaknya `Semua Komisi`, turun ke **`Persentase Komisi`** (`komisi_pct`) lalu **`Sales Person`**. Hierarki inilah yang dipanggil di query Q5 memakai sintaks `[Sales Person.Berdasarkan Komisi]`.
+     - **Hierarki Kedua (`name="Berdasarkan Manajer"`):** Puncaknya `Semua Manajer`, turun ke **`Manajer`** (`nama_manager`) lalu **`Sales Person`**. Memungkinkan analisis agregat pencapaian target per manajer penjualan (Brian S Welcker, Stephen Y Jiang, Syed E Abbas, Amy E Alberts) lewat sintaks `[Sales Person.Berdasarkan Manajer]`.
+     - **Hierarki Ketiga (`name="Berdasarkan Komisi"`):** Puncaknya `Semua Komisi`, turun ke **`Persentase Komisi`** (`komisi_pct`) lalu **`Sales Person`**. Dipanggil pada query Q5 memakai sintaks `[Sales Person.Berdasarkan Komisi]`.
 
 #### D. Lima *Base Measure* (Metrik Dasar Tabel Fakta)
 - **`Realisasi Penjualan`**: Menjumlahkan (`aggregator="sum"`) kolom `realisasi_penjualan` dengan format 2 angka di belakang koma (`#,##0.00`).
@@ -123,9 +126,9 @@
 - **`SELECT { 4 metrik utama, Kuartal Bertarget, Kuartal Tercapai } ON COLUMNS`**: Menampilkan 6 kolom evaluasi per *salesperson*.
 - **`NON EMPTY Order(Except([Sales Person].[Sales Person].Members, {...Tidak diketahui...}), [Measures].[Persentase Pencapaian], BDESC) ON ROWS`**: Menampilkan 17 *salesperson* aktif (tanpa `Tidak diketahui`) yang diurutkan dari persentase pencapaian tertinggi ke terendah.
 
-#### F. Pertanyaan Bisnis 4 (`Q4` — 17 Baris)
-- **`SELECT { [Jumlah Unit Terjual], [Realisasi Penjualan], [Realisasi Rata-rata per Unit] } ON COLUMNS`**: Menampilkan 3 kolom untuk membandingkan volume barang terjual dengan omzet uang dan rata-rata harga jual per unit.
-- **`NON EMPTY Order(Except([Sales Person].[Sales Person].Members, {...Tidak diketahui...}), [Measures].[Jumlah Unit Terjual], BDESC) ON ROWS`**: Menampilkan 17 *salesperson* aktif yang diurutkan berdasarkan jumlah unit terjual terbanyak ke paling sedikit (`BDESC`).
+#### F. Pertanyaan Bisnis 4 (`Q4A` — 17 Baris & `Q4B` — Bauran Kategori Produk)
+- **`Q4A` (`SELECT { [Jumlah Unit Terjual], [Realisasi Penjualan], [Realisasi Rata-rata per Unit] } ON COLUMNS`)**: Menampilkan 17 *salesperson* aktif diurutkan berdasarkan jumlah unit terjual terbanyak (`BDESC`) untuk membandingkan volume unit, omzet, dan rata-rata realisasi per unit.
+- **`Q4B` (`CrossJoin` Salesperson × `[Produk].[Kategori]`)**: Membedah kontribusi tiap kategori produk (`Bikes`, `Components`, `Clothing`, `Accessories` — mengecualikan baris sentinel `Tidak berlaku` dan `Tidak diketahui`) terhadap realisasi dan unit terjual tiap *salesperson*, membuktikan fungsi analitis `dim_produk` tanpa menyertakan kolom `Target Penjualan`.
 
 #### G. Pertanyaan Bisnis 5 (`Q5` — 8 Baris)
 - **`MEMBER [Measures].[Kuartal Bertarget]`**: Menghitung total kuartal bertarget dari baris `Tanpa Produk (baris target)` untuk tiap kelompok komisi.
