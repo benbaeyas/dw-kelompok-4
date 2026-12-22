@@ -73,6 +73,6 @@ Job `etl/job_utama.kjb` mengisi seluruh Data Warehouse (`adn_kl4-v2`) dari Adven
 ### 5.2. Bukti Uji Idempotensi / Eksekusi Ulang (Run 2)
 * Eksekusi ulang `job_utama.kjb` secara langsung tanpa intervensi manual harus menghasilkan kembali **16.888 baris fakta** (`E=0`) dan **18 baris aktif `dim_sales_person`** tanpa error *duplicate key*.
 
-![Bukti Uji Idempotensi ETL Pentaho (Run 2)](<Bukti Gamber/uji_ETL 2.jpeg>)
+![Bukti Uji Idempotensi ETL Pentaho (Run 2)](<Bukti Gamber/Uji_ETL 2.jpeg>)
 
 *Gambar 5.2: Tangkapan layar baseline uji idempotensi `job_utama.kjb` pada Spoon (Run 2 — perbarui setelah eksekusi ulang pasca-CR-02).*

@@ -10,12 +10,12 @@ Status : Hijau
 
 | Target pekan ini | Status | Bukti (tautan file, commit, tangkapan layar) |
 | :--- | :---: | :--- |
-| **Pasang `dim_tanggal` standar v1.0**<br>2.192 baris (`-1` + 2010–2015, `20130315` = Jumat) beserta hasil query pemeriksaan. | [Selesai] | `sql/dim_tanggal_mysql.sql` |
-| **`sql/ddl_kelompok-4.sql` dapat dijalankan dua kali tanpa error**<br>4 dimensi murni OLTP, `fact_kinerja_sales_v2`, baris `-1`/`-2`, PK, 4 FK, 4 CHECK, dan index. | [Selesai] | `sql/ddl_kelompok-4.sql` |
-| **Uji constraint (FK, CHECK, PK)**<br>3 uji penolakan constraint beserta tangkapan layar pesan error. | [Selesai] | `sql/uji_constraint.sql`, `docs/uji_constraint.md` |
-| **Kamus data semua tabel**<br>Seluruh 5 tabel DW termasuk penjelasan `dim_tanggal` v1.0 dengan bahasa sendiri. | [Selesai] | `docs/kamus-data.md` |
-| **ERD reverse engineering dan perbandingan dengan Star Schema v2**<br>Perbandingan 1 frame antara rancangan Star Schema v2 dan ERD DBeaver (`adn_kl4-v2`). | [Selesai] | `docs/Bukti Gambar/perbandingan_starschema_vs_dbeaver.png` |
-| **Daftar tabel staging di dokumen pemetaan**<br>13 tabel staging (`stg_*`) beserta DDL staging. | [Selesai] | `docs/mapping.md`, `docs/dokumen mapping.md`, `sql/staging_ddl.sql` |
+| **Pasang `dim_tanggal` standar v1.0**<br>2.192 baris (`-1` + 2010–2015, `20130315` = Jumat) beserta hasil query pemeriksaan. | [Selesai] | [`sql/dim_tanggal_mysql.sql`](../sql/dim_tanggal_mysql.sql) |
+| **`sql/ddl_kelompok-4.sql` dapat dijalankan dua kali tanpa error**<br>4 dimensi murni OLTP, `fact_kinerja_sales_v2`, baris `-1`/`-2`, PK, 4 FK, 4 CHECK, dan index. | [Selesai] | [`sql/ddl_kelompok-4.sql`](../sql/ddl_kelompok-4.sql) |
+| **Uji constraint (FK, CHECK, PK)**<br>3 uji penolakan constraint beserta tangkapan layar pesan error. | [Selesai] | [`sql/uji_constraint.sql`](../sql/uji_constraint.sql), [`docs/uji_constraint.md`](../docs/uji_constraint.md) |
+| **Kamus data semua tabel**<br>Seluruh 5 tabel DW termasuk penjelasan `dim_tanggal` v1.0 dengan bahasa sendiri. | [Selesai] | [`docs/kamus-data.md`](../docs/kamus-data.md) |
+| **ERD reverse engineering dan perbandingan dengan Star Schema v2**<br>Perbandingan 1 frame antara rancangan Star Schema v2 dan ERD DBeaver (`adn_kl4-v2`). | [Selesai] | [`docs/Bukti Gambar/perbandingan_starschema_vs_dbeaver.png`](../docs/Bukti%20Gambar/perbandingan_starschema_vs_dbeaver.png) |
+| **Daftar tabel staging di dokumen pemetaan**<br>13 tabel staging (`stg_*`) beserta DDL staging. | [Selesai] | [`docs/mapping.md`](../docs/mapping.md), [`docs/dokumen_mapping.md`](../docs/dokumen_mapping.md), [`sql/staging_ddl.sql`](../sql/staging_ddl.sql) |
 
 ---
 
@@ -38,8 +38,8 @@ Pembagian kerja antar-peran sempat perlu dirapatkan agar tidak ada tumpang tindi
 |---|---|---|
 | CR-01 (target hanya pada baris produk `-2`) | Dimintakan persetujuan Sponsor | `docs/perubahan/CR-01.md` |
 | CR-02 (penetapan 4 dimensi murni OLTP tanpa dimensi turunan & kelengkapan atribut) | Dimintakan persetujuan Sponsor | `docs/perubahan/CR-02.md` |
-| Pemakaian key `-1` sebagai satu-satunya key "Tidak diketahui" | Dimintakan persetujuan Sponsor | `sql/ddl_kelompok-4.sql` |
-| Perubahan fisik (`DECIMAL(14,4)`, CHECK constraint, index FK) | Diinformasikan, tanpa CR | `sql/ddl_kelompok-4.sql` |
+| Pemakaian key `-1` sebagai satu-satunya key "Tidak diketahui" | Dimintakan persetujuan Sponsor | [`sql/ddl_kelompok-4.sql`](../sql/ddl_kelompok-4.sql) |
+| Perubahan fisik (`DECIMAL(14,4)`, CHECK constraint, index FK) | Diinformasikan, tanpa CR | [`sql/ddl_kelompok-4.sql`](../sql/ddl_kelompok-4.sql) |
 
 ---
 

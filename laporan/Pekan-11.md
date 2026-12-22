@@ -10,13 +10,13 @@ Status : Hijau
 
 | Target pekan ini | Status | Bukti (tautan file, commit, tangkapan layar) |
 | :--- | :---: | :--- |
-| **Perbaiki star schema menjadi versi 2**<br>Mengikuti arahan sponsor: memakai struktur `dim_tanggal` standar v1.0 apa adanya dan menyelaraskan `dim_produk` standar (total 4 dimensi murni OLTP). | [Selesai] | `sql/Star_Schema-V2.sql`, `docs/starschema_v2.md`, `docs/Bukti Gambar/starschema_v2.png`, `docs/bus_matrix.md` |
-| **Source-to-target mapping lengkap**<br>Untuk setiap kolom di setiap dimensi (`dim_tanggal`, `dim_wilayah`, `dim_produk`, `dim_sales_person`) dan tabel fakta `fact_kinerja_sales_v2`. | [Selesai] | `docs/mapping.md`, `docs/dokumen_mapping.md` |
-| **Strategi SCD tiap dimensi**<br>Tipe 0 (`dim_tanggal`), Tipe 1 (`dim_wilayah`, `dim_produk`), dan **Tipe 2** (`dim_sales_person`). | [Selesai] | `docs/strategi_scd.md` |
-| **Urutan load**<br>Daftar urutan tabel yang dimuat dari staging sampai fakta. | [Selesai] | `docs/urutan_load_data.md` |
-| **Desain cube**<br>Tabel desain dimensi, hierarki, measure, dan 3 calculated member. | [Selesai] | `docs/desain_cube.md` |
-| **Wireframe dashboard**<br>Setiap visual diberi nomor pertanyaan bisnis (P1–P5) dan semua pertanyaan bisnis terwakili. | [Selesai] | `dashboard/wireframe_dashboard.png`, `dashboard/wireframe_dashboard.md` |
-| **Uji Pentaho**<br>Pasang Pentaho Data Integration, buka Spoon, buat koneksi ke database sumber, dan jalankan satu Table Input sederhana. | [Selesai] | `etl/uji_pentaho-Adventureworks.ktr`, `docs/Bukti Gambar/uji_pentaho.png` |
+| **Perbaiki star schema menjadi versi 2**<br>Mengikuti arahan sponsor: memakai struktur `dim_tanggal` standar v1.0 apa adanya dan menyelaraskan `dim_produk` standar (total 4 dimensi murni OLTP). | [Selesai] | [`sql/Star_Schema-V2.sql`](../sql/Star_Schema-V2.sql), [`docs/starschema_v2.md`](../docs/starschema_v2.md), [`docs/Bukti Gambar/starschema_v2.png`](../docs/Bukti%20Gambar/starschema_v2.png), [`docs/bus_matrix.md`](../docs/bus_matrix.md) |
+| **Source-to-target mapping lengkap**<br>Untuk setiap kolom di setiap dimensi (`dim_tanggal`, `dim_wilayah`, `dim_produk`, `dim_sales_person`) dan tabel fakta `fact_kinerja_sales_v2`. | [Selesai] | [`docs/mapping.md`](../docs/mapping.md), [`docs/dokumen_mapping.md`](../docs/dokumen_mapping.md) |
+| **Strategi SCD tiap dimensi**<br>Tipe 0 (`dim_tanggal`), Tipe 1 (`dim_wilayah`, `dim_produk`), dan **Tipe 2** (`dim_sales_person`). | [Selesai] | [`docs/strategi_scd.md`](../docs/strategi_scd.md) |
+| **Urutan load**<br>Daftar urutan tabel yang dimuat dari staging sampai fakta. | [Selesai] | [`docs/urutan_load_data.md`](../docs/urutan_load_data.md) |
+| **Desain cube**<br>Tabel desain dimensi, hierarki, measure, dan 3 calculated member. | [Selesai] | [`docs/desain_cube.md`](../docs/desain_cube.md) |
+| **Wireframe dashboard**<br>Setiap visual diberi nomor pertanyaan bisnis (P1–P5) dan semua pertanyaan bisnis terwakili. | [Selesai] | [`dashboard/wireframe-dashboard-new.md`](../dashboard/wireframe-dashboard-new.md), [`dashboard/wireframe-dashboard-old.md`](../dashboard/wireframe-dashboard-old.md), [`dashboard/perbandingan_wireframe_old_vs_new.png`](../dashboard/perbandingan_wireframe_old_vs_new.png), [`dashboard/WIREFRAME_OLAP_VIEW_NEW.png`](../dashboard/WIREFRAME_OLAP_VIEW_NEW.png) |
+| **Uji Pentaho**<br>Pasang Pentaho Data Integration, buka Spoon, buat koneksi ke database sumber, dan jalankan satu Table Input sederhana. | [Selesai] | [`etl/uji_pentaho-Adventureworks.ktr`](../etl/uji_pentaho-Adventureworks.ktr), [`docs/Bukti Gambar/uji_pentaho.png`](../docs/Bukti%20Gambar/uji_pentaho.png) |
 
 ---
 

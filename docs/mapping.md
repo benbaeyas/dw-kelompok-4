@@ -108,7 +108,7 @@ Sumber utama: `stg_salesperson` (`sales_salesperson`), `stg_person` (`person_per
 ---
 
 ## Target: fact_kinerja_sales_v2
-**Grain:** *Satu baris mewakili realisasi penjualan satu sales person dalam satu kuartal kalender untuk satu wilayah dan satu produk tertentu, ditambah satu baris target kuartalan per sales person per wilayah pada `produk_key = -2`.*
+**Grain:** *Satu baris per sales person per kuartal per produk (dengan satu baris khusus untuk target kuota per sales person per kuartal pada `produk_key = -2`; `wilayah_key` menunjuk wilayah tugas sales person pada kuartal tersebut).*
 
 | Kolom target | Tipe | Tabel.kolom sumber | Transformasi | Aturan NULL |
 |---|---|---|---|---|
@@ -116,10 +116,10 @@ Sumber utama: `stg_salesperson` (`sales_salesperson`), `stg_person` (`person_per
 | `sales_person_key` | INT | `sales_salesorderheader.SalesPersonID`, `sales_salespersonquotahistory.BusinessEntityID` | **`Database Lookup`** ke `dim_sales_person` (`business_entity_id` dan `row_effective_date <= tanggal_kuartal <= row_expiry_date`) | `-1` |
 | `wilayah_key` | INT | `sales_salesterritoryhistory.TerritoryID`, `sales_salesperson.TerritoryID` | Wilayah penugasan beririsan kuartal paling baru (`sales_salesterritoryhistory`), fallback `sales_salesperson.TerritoryID`, lalu **`Database Lookup`** ke `dim_wilayah` | `-1` (untuk 3 Sales Manager tanpa teritori) |
 | `produk_key` | INT | `sales_salesorderdetail.ProductID` | **`Database Lookup`** ke `dim_produk` via `product_id`. Untuk baris target kuartalan (CR-01) dikirim `product_id = -2` → `produk_key = -2` | `-1` (produk tidak ditemukan) / `-2` (baris target) |
-| `target_penjualan` | DECIMAL(14,4) | `sales_salespersonquotahistory.SalesQuota` | `SUM(salesquota)` per salesperson per kuartal; diisi **hanya pada baris `produk_key = -2`** | `NULL` pada baris produk riil & kuartal tanpa target (2014 Q2) |
-| `realisasi_penjualan` | DECIMAL(14,4) | `sales_salesorderdetail` (`OrderQty`, `UnitPrice`, `UnitPriceDiscount`) | `ROUND(SUM(orderqty * unitprice * (1 - unitpricediscount)), 4)` untuk `OnlineOrderFlag = 0 AND SalesPersonID IS NOT NULL` | `0.0000` pada baris target `-2` |
-| `selisih_realisasi_target` | DECIMAL(14,4) | Hasil agregasi staging | `ROUND(total_realisasi_kuartal - target_penjualan, 4)` pada baris `produk_key = -2` | `NULL` pada baris produk riil & kuartal tanpa target |
-| `jumlah_terjual` | INT | `sales_salesorderdetail.OrderQty` | `SUM(orderqty)` per `(kuartal, salesperson, wilayah, produk)` | `0` pada baris target `-2` |
+| `target_penjualan` | DECIMAL(18,8) | `sales_salespersonquotahistory.SalesQuota` | `SUM(salesquota)` per salesperson per kuartal; diisi **hanya pada baris `produk_key = -2`** | `NULL` pada baris produk riil & kuartal tanpa target (2014 Q2) |
+| `realisasi_penjualan` | DECIMAL(18,8) | `sales_salesorderdetail` (`OrderQty`, `UnitPrice`, `UnitPriceDiscount`) | `ROUND(SUM(orderqty * unitprice * (1 - unitpricediscount)), 8)` untuk `OnlineOrderFlag = 0 AND SalesPersonID IS NOT NULL` | `0.00000000` pada baris target `-2` |
+| `selisih_realisasi_target` | DECIMAL(18,8) | Hasil agregasi staging | `ROUND(total_realisasi_kuartal - target_penjualan, 8)` pada baris `produk_key = -2` | `NULL` pada baris produk riil & kuartal tanpa target |
+| `jumlah_terjual` | INT | `sales_salesorderdetail.OrderQty` | `SUM(orderqty)` per `(sales person, kuartal, produk)` | `0` pada baris target `-2` |
 
 ---
 

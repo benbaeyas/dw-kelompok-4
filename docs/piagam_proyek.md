@@ -54,7 +54,7 @@ Secara spesifik, proyek ini bertujuan untuk:
   * Wilayah: `sales_salesterritory`, `sales_salesterritoryhistory`, `person_countryregion`
   * Produk (*Conformed*): `production_product`, `production_productsubcategory`, `production_productcategory`, `production_productmodel`
 * **Struktur data warehouse (Final 4 Dimensi — CR-01 & CR-02):** Memuat satu tabel fakta `fact_kinerja_sales_v2` yang dikelilingi oleh **4 dimensi murni dari master OLTP & standar kalender**: `dim_tanggal` (standar dosen v1.0), `dim_wilayah`, `dim_sales_person` (SCD Tipe 2), dan `dim_produk` (dengan sentinel `-2` untuk baris target). *(Catatan evolusi: desain awal Pekan 9 menggunakan 3 dimensi & 8 tabel sumber; pada v2 ditambahkan `dim_produk` dan 5 tabel terkait untuk menjawab Q4, sementara dimensi buatan `dim_kategori_kinerja` dihapus pada CR-02 agar 100% dimensi bersumber dari master OLTP).*
-* **Proses ETL dan granularitas:** Menggunakan Pentaho Data Integration (PDI) untuk ekstraksi ke 13 tabel staging (`stg_*`), transformasi dimensi (termasuk SCD Tipe 2), lookup ke `dim_tanggal` standar & seluruh dimensi, dan agregasi fakta dengan grain: *satu baris per sales person per kuartal per wilayah per produk* (ditambah 1 baris target per *sales person × kuartal × wilayah* dengan `produk_key = -2`).
+* **Proses ETL dan granularitas:** Menggunakan Pentaho Data Integration (PDI) untuk ekstraksi ke 13 tabel staging (`stg_*`), transformasi dimensi (termasuk SCD Tipe 2), lookup ke `dim_tanggal` standar & seluruh dimensi, dan agregasi fakta dengan grain: *satu baris per sales person per kuartal per produk (dengan satu baris khusus untuk target kuota per sales person per kuartal pada `produk_key = -2`)*.
 * **Penyajian dan visualisasi data analitik:** Disalurkan melalui skema Mondrian OLAP (`olap/schema.xml`) dengan query MDX serta aplikasi web 3 laman (Dashboard, Analysis, OLAP View + Eksplorasi).
 
 ---
@@ -71,7 +71,7 @@ Secara spesifik, proyek ini bertujuan untuk:
 
 #### Lingkup Proses
 * Hanya pesanan *reseller* yang memiliki sales person (`OnlineOrderFlag = 0 AND SalesPersonID IS NOT NULL`, 3.806 pesanan / 60.919 baris detail)
-* Grain v2: **2 jenis baris** — baris realisasi per `sales person × kuartal × wilayah × produk`, dan baris target per `sales person × kuartal × wilayah` dengan `produk_key = -2` (CR-01)
+* Grain v2: *Satu baris per sales person per kuartal per produk (dengan satu baris khusus untuk target kuota per sales person per kuartal pada `produk_key = -2` sesuai CR-01; `wilayah_key` merujuk wilayah penugasan pada kuartal terkait)*
 * Di luar lingkup: pesanan online (`OnlineOrderFlag = 1`), dimensi pelanggan/reseller individu, pajak (`TaxAmt`), ongkos kirim (`Freight`), dan peramalan (*forecasting*)
 
 #### Data

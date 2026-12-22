@@ -3,7 +3,7 @@
 **Kelompok:** 4 (Empat) | **Database DW:** `adn_kl4-v2` (MySQL/MariaDB) | **Skrip:** `sql/ddl_kelompok-4.sql`  
 **Versi `dim_tanggal`:** Skrip standar kelas dari sponsor (`sql/dim_tanggal_mysql.sql` / `NEW-dim_tanggal_mysql.sql`), versi **1.0**, **2.192 baris** (`2010-01-01` s.d. `2015-12-31`, ditambah baris `-1`).  
 **Star Schema:** Versi 2 Final (**4 Dimensi Murni OLTP + Kalender Standar**, tanpa `dim_kategori_kinerja` sesuai CR-02).  
-**Grain Fakta:** *Satu baris per salesperson per kuartal per wilayah per produk (realisasi), ditambah satu baris target kuartalan per salesperson per wilayah pada `produk_key = -2` (CR-01).*
+**Grain Fakta:** *Satu baris per sales person per kuartal per produk (dengan satu baris khusus untuk target kuota per sales person per kuartal pada `produk_key = -2` sesuai CR-01; `wilayah_key` menunjuk wilayah penugasan sales person pada kuartal terkait).*
 
 Cara membaca: kolom **Key** berisi `PK` (Primary Key), `FK` (Foreign Key), `UK` (Unique Key), atau `NK` (Natural Key dari OLTP). Setiap dimensi memiliki baris **`-1` ("Tidak diketahui")** agar key yang tidak ditemukan tidak mematahkan integritas referensial dan tidak membuang baris fakta.
 
@@ -88,7 +88,7 @@ Master staf penjualan beserta informasi atasan manajer, komisi, dan bonus. Perub
 
 ## 5. `fact_kinerja_sales_v2` (Tabel Fakta Utama)
 
-**Grain:** *Satu baris per salesperson per kuartal per wilayah per produk (realisasi), ditambah satu baris target kuartalan per salesperson per wilayah pada `produk_key = -2`.*
+**Grain:** *Satu baris per sales person per kuartal per produk (dengan satu baris khusus untuk target kuota per sales person per kuartal pada `produk_key = -2`).*
 
 | Kolom | Tipe | Key | Arti | Contoh | Catatan |
 |---|---|---|---|---|---|
@@ -96,9 +96,9 @@ Master staf penjualan beserta informasi atasan manajer, komisi, dan bonus. Perub
 | `sales_person_key` | INT | PK, FK → `dim_sales_person` | Versi salesperson yang berlaku pada kuartal tersebut | `7` | Lookup berdasarkan `business_entity_id` dan rentang `row_effective_date <= tanggal_kuartal <= row_expiry_date`. |
 | `wilayah_key` | INT | PK, FK → `dim_wilayah` | Wilayah penugasan salesperson pada kuartal tersebut | `4` | Dari `sales_salesterritoryhistory` (fallback `sales_salesperson.TerritoryID`, default `-1`). |
 | `produk_key` | INT | PK, FK → `dim_produk` | Produk yang terjual atau sentinel baris target | `12` / `-2` | `-1` produk tak dikenal; **`-2` baris khusus pembawa target & selisih kuartalan (CR-01)**. |
-| `target_penjualan` | DECIMAL(14,4) | | Kuota penjualan kuartalan (`SalesQuota`) | `250000.0000` | **NULL** pada baris produk riil (`produk_key > 0`) dan kuartal tanpa kuota (2014 Q2). Terisi hanya pada `produk_key = -2`. |
-| `realisasi_penjualan` | DECIMAL(14,4) | | Total `LineTotal` pesanan reseller ber-salesperson | `183500.5000` | `0.0000` pada baris target `-2`. Aditif penuh lintas semua dimensi. Tanpa pajak & ongkir. |
-| `selisih_realisasi_target` | DECIMAL(14,4) | | Total realisasi kuartal salesperson dikurangi target | `-66499.5000` | Terisi hanya pada baris target `-2` yang berkuota; **NULL** pada baris produk riil & kuartal tanpa target. |
+| `target_penjualan` | DECIMAL(18,8) | | Kuota penjualan kuartalan (`SalesQuota`) | `250000.00000000` | **NULL** pada baris produk riil (`produk_key > 0`) dan kuartal tanpa kuota (2014 Q2). Terisi hanya pada `produk_key = -2`. |
+| `realisasi_penjualan` | DECIMAL(18,8) | | Total `LineTotal` pesanan reseller ber-salesperson | `183500.50000000` | `0.00000000` pada baris target `-2`. Aditif penuh lintas semua dimensi tanpa selisih pembulatan (`selisih = 0`). Tanpa pajak & ongkir. |
+| `selisih_realisasi_target` | DECIMAL(18,8) | | Total realisasi kuartal salesperson dikurangi target | `-66499.50000000` | Terisi hanya pada baris target `-2` yang berkuota; **NULL** pada baris produk riil & kuartal tanpa target. |
 | `jumlah_terjual` | INT | | Total unit produk terjual (`SUM(OrderQty)`) | `42` | `0` pada baris target `-2`. Aditif penuh lintas produk, menggantikan `jumlah_pesanan` (non-aditif). |
 
 **Ringkasan Integritas Fakta:** `PRIMARY KEY` (4 kolom), `4 FOREIGN KEY`, `4 CHECK` (`jumlah_terjual >= 0`, `realisasi_penjualan >= 0`, `target_penjualan IS NULL OR >= 0`, `selisih` wajib NULL bila `target` NULL), serta 3 index sekunder pada FK (`sales_person_key`, `wilayah_key`, `produk_key`).

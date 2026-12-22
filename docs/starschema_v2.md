@@ -6,7 +6,7 @@ Pada iterasi awal (Versi 1), tabel fakta dirancang dengan granularitas agregat k
 2. **Penghapusan Dimensi Buatan `dim_kategori_kinerja` (CR-02):** Seluruh 4 dimensi pada Star Schema final dijamin 100% bersumber dari entitas master OLTP dan standar kalender sponsor — tanpa dimensi buatan hasil klasifikasi dua measure. Status *Tercapai / Belum Tercapai* dihitung dinamis pada SQL, MDX, dan Dashboard.
 3. **Pengayaan Atribut Murni OLTP Tanpa *Over-Splitting* (CR-02):** Menambahkan atribut `gender`, `manager_id`, dan `nama_manager` pada `dim_sales_person` (dari `humanresources_employee` + `person_person`) serta `model`, `warna`, dan `standard_cost` pada `dim_produk` (dari `production_product` + `production_productmodel`), tanpa membuat tabel dimensi baru yang memecah grain.
 4. **Penyelarasan Dimensi Tanggal Standar Enterprise (`dim_tanggal` v1.0):** Mengadopsi skrip standar sponsor (`sql/dim_tanggal_mysql.sql`, 2.192 baris, format key `YYYYMMDD`, baris `-1` = Tidak diketahui) dan menguncinya melalui *Foreign Key* `fk_fkjs_tanggal` serta `Database Lookup` di ETL.
-5. **Penanganan Multi-Granularitas Target (CR-01):** Target kuota ditetapkan per kuartal tanpa rincian produk, sehingga target hanya dicatat **1 kali** per `(kuartal × salesperson × wilayah)` pada baris *surrogate key* khusus produk `produk_key = -2` (*Tanpa Produk / Baris Target*) demi mencegah penggandaan nilai target (*double counting*).
+5. **Penanganan Multi-Granularitas Target (CR-01):** Target kuota ditetapkan per sales person per kuartal tanpa rincian produk, sehingga target hanya dicatat **1 kali** per `(sales person, kuartal)` pada baris *surrogate key* khusus produk `produk_key = -2` (*Tanpa Produk / Baris Target*) demi mencegah penggandaan nilai target (*double counting*). Wilayah penugasan sales person pada kuartal terkait ditautkan melalui `wilayah_key` tanpa memecah baris.
 6. **Pergantian Measure `jumlah_pesanan` → `jumlah_terjual`:** Karena satu nota pesanan dapat berisi banyak produk berbeda, ukuran kuantitas pada grain produk menggunakan `jumlah_terjual` (`SUM(OrderQty)`) yang 100% aditif.
 
 ---
@@ -19,7 +19,7 @@ Proses bisnis yang dimodelkan: **Kinerja Sales vs Target (*Sales Performance vs 
 ### Langkah 2: Menyatakan Grain (*Declare the Grain*)
 > [!IMPORTANT]
 > **PERNYATAAN GRAIN VERSI 2 FINAL (SATU KALIMAT):**  
-> *"Satu baris di `fact_kinerja_sales_v2` mewakili realisasi penjualan satu sales person dalam satu kuartal kalender untuk satu wilayah dan satu produk tertentu, ditambah satu baris target kuartalan per sales person per wilayah pada `produk_key = -2`."*
+> *"Satu baris per sales person per kuartal per produk (dengan satu baris khusus untuk target kuota per sales person per kuartal)."*
 
 ### Langkah 3: Mengidentifikasi Dimensi (*Identify the Dimensions*)
 Model dimensional Versi 2 Final didukung oleh **4 tabel dimensi murni** (tanpa dimensi buatan/olahan):
@@ -30,9 +30,9 @@ Model dimensional Versi 2 Final didukung oleh **4 tabel dimensi murni** (tanpa d
 
 ### Langkah 4: Mengidentifikasi Fakta (*Identify the Facts*)
 Ukuran metrik numerik pada tabel fakta `fact_kinerja_sales_v2` terdiri atas **4 measure**:
-* **`target_penjualan`** (`DECIMAL(14,4) NULL`): Kuota target kuartalan dari `sales_salespersonquotahistory`. Terisi hanya pada baris `produk_key = -2`; bernilai `NULL` pada baris produk riil dan pada kuartal tanpa target (2014 Q2).
-* **`realisasi_penjualan`** (`DECIMAL(14,4) NOT NULL`): Akumulasi nilai bersih (`OrderQty × UnitPrice × (1 − UnitPriceDiscount)`, setara `LineTotal`) pesanan *reseller*. Bernilai `0` pada baris target `produk_key = -2`.
-* **`selisih_realisasi_target`** (`DECIMAL(14,4) NULL`): Total realisasi kuartal salesperson dikurangi `target_penjualan`, tersimpan pada baris `produk_key = -2`. Bernilai `NULL` pada baris produk riil dan pada kuartal tanpa target.
+* **`target_penjualan`** (`DECIMAL(18,8) NULL`): Kuota target kuartalan dari `sales_salespersonquotahistory`. Terisi hanya pada baris `produk_key = -2`; bernilai `NULL` pada baris produk riil dan pada kuartal tanpa target (2014 Q2).
+* **`realisasi_penjualan`** (`DECIMAL(18,8) NOT NULL`): Akumulasi nilai bersih (`OrderQty × UnitPrice × (1 − UnitPriceDiscount)`, setara `LineTotal`) pesanan *reseller*. Bernilai `0` pada baris target `produk_key = -2`.
+* **`selisih_realisasi_target`** (`DECIMAL(18,8) NULL`): Total realisasi kuartal salesperson dikurangi `target_penjualan`, tersimpan pada baris `produk_key = -2`. Bernilai `NULL` pada baris produk riil dan pada kuartal tanpa target.
 * **`jumlah_terjual`** (`INT NOT NULL`): Akumulasi kuantitas unit barang terjual (`SUM(OrderQty)`). Bernilai `0` pada baris target `produk_key = -2`.
 
 ---
@@ -50,13 +50,13 @@ Struktur arsitektur relasional Star Schema Versi 2 Final menempatkan tabel fakta
 
 | Aspek Rancangan | Star Schema Versi 1 (`fact_kinerja_sales`) | Star Schema Versi 2 Final (`fact_kinerja_sales_v2`) | Justifikasi Perubahan |
 |:---|:---|:---|:---|
-| **Grain Fakta** | Salesperson × Kuartal | **Salesperson × Kuartal × Wilayah × Produk** (+ baris target `produk_key = -2`) | Mengakomodasi analisis unit terjual, rata-rata per unit (Q4), dan bauran produk. |
+| **Grain Fakta** | Satu baris per sales person per kuartal | **Satu baris per sales person per kuartal per produk** (dengan 1 baris khusus target kuota per sales person per kuartal di `produk_key = -2`) | Mengakomodasi analisis unit terjual, rata-rata per unit (Q4), dan bauran produk. |
 | **Jumlah Dimensi** | 3 Dimensi (`dim_tanggal`, `dim_sales_person`, `dim_wilayah`) | **4 Dimensi Murni OLTP** (`+ dim_produk`; tanpa `dim_kategori_kinerja`) | Memenuhi *conformed dimension* produk & menghapus dimensi buatan (CR-02). |
 | **Dimensi Tanggal** | Dimensi kuartalan khusus (`sk_tanggal_kuartal`) | **`dim_tanggal` Standar Sponsor v1.0** (`tanggal_key` = `YYYYMMDD`, 2.192 baris) | Standarisasi *shared dimension* lintas seluruh tim kelas DW. |
 | **Penanganan Target** | 1 target per baris agregat kuartalan | **CR-01:** Target & selisih hanya pada baris `produk_key = -2` (`NULL` di baris produk) | Mencegah penggandaan target (*double counting*) saat di-`SUM` lintas produk. |
 | **Ukuran Kuantitas** | `jumlah_pesanan` (non-aditif di level produk) | **`jumlah_terjual`** (`SUM(OrderQty)`, 100% aditif) | Menghindari hitungan nota ganda ketika 1 pesanan memuat >1 produk. |
 | **Atribut Organisasi & Produk** | Dasar (`jabatan`, `komisi_pct`, `bonus`) | **Diperkaya murni OLTP:** `+ gender, manager_id, nama_manager` & `+ model, warna, standard_cost` | Menambah kedalaman analisis hierarki manajer & karakteristik produk tanpa *over-splitting*. |
-| **Presisi Finansial** | `DECIMAL(15,2)` | **`DECIMAL(14,4)`** | Menjaga presisi keuangan agar rekonsiliasi staging vs fakta akurat. |
+| **Presisi Finansial** | `DECIMAL(15,2)` | **`DECIMAL(18,8)`** | Menyimpan 8 desimal penuh hasil perkalian `unitprice × (1 − discount)` sehingga rekonsiliasi staging vs fakta tepat `0.00000000`. |
 
 ---
 
