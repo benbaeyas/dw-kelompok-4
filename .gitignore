@@ -1,0 +1,5 @@
+dashboard/api/config.php
+olap-view/koneksi.json
+__pycache__/
+*.bak
+gen_*.py
