@@ -1,81 +1,69 @@
--- sql/uji_constraint.sql
--- Bukti bahwa constraint benar-benar bekerja. Jalankan SATU PERINTAH SEKALI di database DW
--- kelompok (setelah dim_tanggal standar dan ddl.sql). Setiap perintah bertanda GAGAL
--- harus ditolak database. Simpan tangkapan layar pesan error tiap uji.
---
--- Aman dijalankan sebelum atau sesudah ETL: semua baris uji memakai
--- tanggal_kuartal_key 20100101, tanggal yang tidak dipakai data AdventureWorks
--- (data 2011-2014), sehingga pembersihan di bagian akhir tidak menyentuh data asli.
---
--- Nomor error MySQL 8: FK 1452, CHECK 3819, PRIMARY KEY/UNIQUE 1062, NOT NULL 1048.
--- (MariaDB memberi nomor lain untuk CHECK: 4025.)
+-- =====================================================================
+-- sql/uji_constraint.sql (Final 4 Dimensi — Tanpa dim_kategori_kinerja)
+-- Jalankan SATU PERINTAH SEKALI di database `adn_kl4-v2` (setelah
+-- `dim_tanggal_mysql.sql` dan `ddl_kelompok-4.sql`).
+-- Setiap perintah bertanda GAGAL harus ditolak oleh MySQL/MariaDB.
+-- Simpan tangkapan layar pesan error sebagai bukti Pekan 11.
+-- =====================================================================
 
--- ---------------------------------------------------------------------
--- Uji 1: FOREIGN KEY. produk_key 99999 tidak ada di dim_produk.
--- Harapan: GAGAL, ERROR 1452 (foreign key fk_fkjs_produk).
--- ---------------------------------------------------------------------
+USE `adn_kl4-v2`;
+
+-- Uji 1a: FOREIGN KEY produk. produk_key 99999 tidak ada di dim_produk.
+-- Harapan: GAGAL, ERROR 1452 (Cannot add or update a child row: fk_fkjs_produk).
 INSERT INTO fact_kinerja_sales_v2
     (tanggal_kuartal_key, sales_person_key, wilayah_key, produk_key,
-     target_penjualan, realisasi_penjualan, selisih_realisasi_target,
-     jumlah_terjual, kategori_kinerja_key)
+     target_penjualan, realisasi_penjualan, selisih_realisasi_target, jumlah_terjual)
 VALUES
-    (20100101, -1, -1, 99999, NULL, 100.0000, NULL, 1, -1);
+    (20100101, -1, -1, 99999, NULL, 100.0000, NULL, 1);
 
--- ---------------------------------------------------------------------
+-- Uji 1b: FOREIGN KEY tanggal (membuktikan fakta terkunci ke dim_tanggal standar dosen).
+-- Harapan: GAGAL, ERROR 1452 (Cannot add or update a child row: fk_fkjs_tanggal).
+INSERT INTO fact_kinerja_sales_v2
+    (tanggal_kuartal_key, sales_person_key, wilayah_key, produk_key,
+     target_penjualan, realisasi_penjualan, selisih_realisasi_target, jumlah_terjual)
+VALUES
+    (20990101, -1, -1, -1, NULL, 100.0000, NULL, 1);
+
 -- Uji 2: CHECK. Jumlah terjual negatif tidak masuk akal.
--- (Nol diperbolehkan karena baris target tanpa penjualan memang bernilai 0.)
--- Harapan: GAGAL, ERROR 3819 (check constraint ck_fkjs_jumlah).
--- ---------------------------------------------------------------------
+-- Harapan: GAGAL, ERROR 3819 / 4025 (CHECK constraint ck_fkjs_jumlah failed).
 INSERT INTO fact_kinerja_sales_v2
     (tanggal_kuartal_key, sales_person_key, wilayah_key, produk_key,
-     target_penjualan, realisasi_penjualan, selisih_realisasi_target,
-     jumlah_terjual, kategori_kinerja_key)
+     target_penjualan, realisasi_penjualan, selisih_realisasi_target, jumlah_terjual)
 VALUES
-    (20100101, -1, -1, -1, NULL, 100.0000, NULL, -5, -1);
+    (20100101, -1, -1, -1, NULL, 100.0000, NULL, -5);
 
--- ---------------------------------------------------------------------
--- Uji 3: PRIMARY KEY. Jalankan perintah ini DUA KALI.
--- Harapan: pertama BERHASIL, kedua GAGAL, ERROR 1062 (Duplicate entry).
--- Ini yang terjadi bila ETL dijalankan dua kali tanpa mengosongkan fakta.
--- ---------------------------------------------------------------------
+-- Uji 3: PRIMARY KEY. Jalankan perintah ini DUA KALI berturut-turut.
+-- Harapan: eksekusi pertama BERHASIL, eksekusi kedua GAGAL ERROR 1062 (Duplicate entry).
 INSERT INTO fact_kinerja_sales_v2
     (tanggal_kuartal_key, sales_person_key, wilayah_key, produk_key,
-     target_penjualan, realisasi_penjualan, selisih_realisasi_target,
-     jumlah_terjual, kategori_kinerja_key)
+     target_penjualan, realisasi_penjualan, selisih_realisasi_target, jumlah_terjual)
 VALUES
-    (20100101, -1, -1, -1, NULL, 100.0000, NULL, 1, -1);
+    (20100101, -1, -1, -1, NULL, 100.0000, NULL, 1);
 
--- ---------------------------------------------------------------------
--- Uji tambahan A: NOT NULL. kategori_kinerja_key tidak boleh kosong (pakai -1, bukan NULL).
--- Harapan: GAGAL, ERROR 1048 (Column 'kategori_kinerja_key' cannot be null).
--- ---------------------------------------------------------------------
+-- Uji Tambahan A: NOT NULL pada foreign key fakta (pakai -1, bukan NULL).
+-- Harapan: GAGAL, ERROR 1048 (Column 'wilayah_key' cannot be null).
 INSERT INTO fact_kinerja_sales_v2
     (tanggal_kuartal_key, sales_person_key, wilayah_key, produk_key,
-     target_penjualan, realisasi_penjualan, selisih_realisasi_target,
-     jumlah_terjual, kategori_kinerja_key)
+     target_penjualan, realisasi_penjualan, selisih_realisasi_target, jumlah_terjual)
 VALUES
-    (20100101, -1, -1, -2, NULL, 100.0000, NULL, 1, NULL);
+    (20100101, -1, NULL, -2, NULL, 100.0000, NULL, 1);
 
--- ---------------------------------------------------------------------
--- Uji tambahan B: UNIQUE natural key. product_id -1 sudah dipakai baris "Tidak diketahui".
--- Harapan: GAGAL, ERROR 1062 (uq_dim_produk_product).
--- ---------------------------------------------------------------------
+-- Uji Tambahan B: UNIQUE natural key pada dim_produk (product_id -1 sudah dipakai).
+-- Harapan: GAGAL, ERROR 1062 (Duplicate entry '-1' for key 'uq_dim_produk_product').
 INSERT INTO dim_produk
-    (product_id, nama_produk, nomor_produk, sub_kategori, kategori, list_price)
+    (product_id, nama_produk, nomor_produk, sub_kategori, kategori,
+     model, warna, standard_cost, list_price)
 VALUES
-    (-1, 'Produk ganda', 'X-1', 'Uji', 'Uji', 1);
+    (-1, 'Produk Ganda', 'X-01', 'Uji', 'Uji', 'Uji', 'Hitam', 10.0000, 20.0000);
 
--- ---------------------------------------------------------------------
--- Uji tambahan C: CHECK SCD tipe 2. Tanggal berlaku tidak boleh melewati tanggal berakhir.
--- Harapan: GAGAL, ERROR 3819 (ck_dim_sales_person_berlaku).
--- ---------------------------------------------------------------------
+-- Uji Tambahan C: CHECK SCD Tipe 2 (row_effective_date tidak boleh melebihi row_expiry_date).
+-- Harapan: GAGAL, ERROR 3819 / 4025 (CHECK constraint ck_dim_sales_person_berlaku failed).
 INSERT INTO dim_sales_person
-    (business_entity_id, nama_lengkap, jabatan, tanggal_masuk, komisi_pct, bonus,
-     row_effective_date, row_expiry_date)
+    (business_entity_id, nama_lengkap, jabatan, gender, manager_id, nama_manager,
+     tanggal_masuk, komisi_pct, bonus, row_effective_date, row_expiry_date)
 VALUES
-    (-99, 'Uji SCD', 'Uji', '2013-01-01', 0.01, 0, '2013-06-01', '2013-01-01');
+    (-99, 'Uji SCD', 'Sales Representative', 'M', 274, 'Stephen Y Jiang',
+     '2013-01-01', 0.0150, 0.0000, '2013-06-01', '2013-01-01');
 
--- ---------------------------------------------------------------------
--- Bersihkan setelah selesai (hanya menghapus baris uji)
--- ---------------------------------------------------------------------
+-- Bersihkan baris uji setelah selesai
 DELETE FROM fact_kinerja_sales_v2 WHERE tanggal_kuartal_key = 20100101;
