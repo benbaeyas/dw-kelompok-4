@@ -11,14 +11,14 @@ Status : Hijau
 | Target pekan ini | Status | Bukti (tautan file, commit, tangkapan layar) |
 | :--- | :---: | :--- |
 | **Repositori dan dosen diundang** | [Selesai] | [https://github.com/benbaeyas/dw-kelompok-4](https://github.com/benbaeyas/dw-kelompok-4) |
-| **Piagam proyek terisi lengkap** | [Selesai] | `docs/piagam_proyek.md` |
-| **5 pertanyaan bisnis dengan fakta & dimensi** | [Selesai] | `docs/pertanyaan_bisnis.md` |
-| **Pernyataan grain dalam satu kalimat** | [Selesai] | `docs/starschema_v1.md` |
-| **Rancang star schema versi 1** | [Selesai] | `docs/starschema_v1.md`, `docs/Bukti Gambar/starschema_v1.png`, `sql/Star_Schema-V1.sql` |
-| **Isi baris bus matrix tim** | [Selesai] | `docs/bus_matrix.md` |
-| **Profil data sumber tersimpan** | [Selesai] | `docs/profile_data_sumber.md` |
-| **Minimal 3 risiko dan penanganannya** | [Selesai] | `docs/risiko_&_penanganan.md` |
-| **Database Adventure Works berjalan** | [Selesai] | `docs/Bukti Gambar/database_adventure_works.png` |
+| **Piagam proyek terisi lengkap** | [Selesai] | [`docs/piagam_proyek.md`](../docs/piagam_proyek.md) |
+| **5 pertanyaan bisnis dengan fakta & dimensi** | [Selesai] | [`docs/pertanyaan_bisnis.md`](../docs/pertanyaan_bisnis.md) |
+| **Pernyataan grain dalam satu kalimat** | [Selesai] | [`docs/starschema_v1.md`](../docs/starschema_v1.md#langkah-2-menyatakan-grain-declare-the-grain) |
+| **Rancang star schema versi 1** | [Selesai] | [`docs/starschema_v1.md`](../docs/starschema_v1.md), [`docs/Bukti Gambar/starschema_v1.png`](../docs/Bukti%20Gambar/starschema_v1.png), [`sql/Star_Schema-V1.sql`](../sql/Star_Schema-V1.sql) |
+| **Isi baris bus matrix tim** | [Selesai] | [`docs/bus_matrix.md`](../docs/bus_matrix.md) |
+| **Profil data sumber tersimpan** | [Selesai] | [`docs/profile_data_sumber.md`](../docs/profile_data_sumber.md) |
+| **Minimal 3 risiko dan penanganannya** | [Selesai] | [`docs/risiko_&_penanganan.md`](../docs/risiko_&_penanganan.md) |
+| **Database Adventure Works berjalan** | [Selesai] | [`docs/Bukti Gambar/database_adventure_works.png`](../docs/Bukti%20Gambar/database_adventure_works.png) |
 
 ---
 
